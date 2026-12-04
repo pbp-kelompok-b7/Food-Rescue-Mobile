@@ -1,8 +1,19 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'screens/home_page.dart';
+import 'theme/app_theme.dart';
 
 void main() {
+  LicenseRegistry.addLicense(() async* {
+    for (final family in ['Nunito', 'Unbounded', 'Silkscreen']) {
+      final license = await rootBundle.loadString(
+        'assets/fonts/$family-OFL.txt',
+      );
+      yield LicenseEntryWithLineBreaks([family], license);
+    }
+  });
   runApp(const FoodRescueApp());
 }
 
@@ -11,10 +22,11 @@ class FoodRescueApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
+    return MaterialApp(
       title: 'Food Rescue',
       debugShowCheckedModeBanner: false,
-      home: HomePage(),
+      theme: AppTheme.light,
+      home: const HomePage(),
     );
   }
 }
