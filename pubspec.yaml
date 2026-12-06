@@ -7,9 +7,12 @@ environment:
   sdk: ^3.13.7
 
 dependencies:
+  cookie_jar: ^4.0.9
+  dio: ^5.11.1
+  dio_cookie_manager: ^3.5.0
   flutter:
     sdk: flutter
-
+  material_ui: ^1.12.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
