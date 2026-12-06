@@ -18,6 +18,10 @@ enum PickupStatus {
 @JsonSerializable(fieldRename: FieldRename.snake)
 class Pickup {
   const Pickup({
+    this.id,
+    this.createdAt,
+    this.updatedAt,
+    this.version,
     required this.reservationId,
     required this.scheduledAt,
     this.location = const {},
@@ -26,16 +30,17 @@ class Pickup {
     this.completedAt,
     this.noShowAt,
     this.cancelledAt,
-    this.id,
   });
 
   factory Pickup.fromJson(Map<String, dynamic> json) =>
       _$PickupFromJson(json);
 
-  @JsonKey(includeToJson: false)
   final int? id;
 
-  @JsonKey(name: 'reservation')
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+  final int? version;
+
   final int reservationId;
 
   final DateTime scheduledAt;

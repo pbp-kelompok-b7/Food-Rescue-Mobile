@@ -7,7 +7,15 @@ part of 'pickup.dart';
 // **************************************************************************
 
 Pickup _$PickupFromJson(Map<String, dynamic> json) => Pickup(
-  reservationId: (json['reservation'] as num).toInt(),
+  id: (json['id'] as num?)?.toInt(),
+  createdAt: json['created_at'] == null
+      ? null
+      : DateTime.parse(json['created_at'] as String),
+  updatedAt: json['updated_at'] == null
+      ? null
+      : DateTime.parse(json['updated_at'] as String),
+  version: (json['version'] as num?)?.toInt(),
+  reservationId: (json['reservation_id'] as num).toInt(),
   scheduledAt: DateTime.parse(json['scheduled_at'] as String),
   location: json['location'] as Map<String, dynamic>? ?? {},
   instructions: json['instructions'] as String?,
@@ -23,11 +31,14 @@ Pickup _$PickupFromJson(Map<String, dynamic> json) => Pickup(
   cancelledAt: json['cancelled_at'] == null
       ? null
       : DateTime.parse(json['cancelled_at'] as String),
-  id: (json['id'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$PickupToJson(Pickup instance) => <String, dynamic>{
-  'reservation': instance.reservationId,
+  'id': instance.id,
+  'created_at': instance.createdAt?.toIso8601String(),
+  'updated_at': instance.updatedAt?.toIso8601String(),
+  'version': instance.version,
+  'reservation_id': instance.reservationId,
   'scheduled_at': instance.scheduledAt.toIso8601String(),
   'location': instance.location,
   'instructions': instance.instructions,

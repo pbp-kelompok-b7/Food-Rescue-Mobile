@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'pickup_page.dart';
+import 'pickups/pickup_page.dart';
 import 'request_board_page.dart';
 import 'reservations/reservation_inbox_page.dart';
 import 'supply_listing_page.dart';
