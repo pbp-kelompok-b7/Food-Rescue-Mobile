@@ -20,8 +20,8 @@ import 'api_exception.dart';
 /// This client is transport only; it holds no business logic.
 class ApiClient {
   ApiClient({Dio? dio, CookieJar? cookieJar})
-      : _cookieJar = cookieJar ?? CookieJar(),
-        _dio = dio ?? Dio() {
+    : _cookieJar = cookieJar ?? CookieJar(),
+      _dio = dio ?? Dio() {
     _dio.options
       ..baseUrl = Env.apiBaseUrl
       ..connectTimeout = const Duration(seconds: 15)
@@ -56,25 +56,21 @@ class ApiClient {
     return null;
   }
 
-  Future<dynamic> get(
-    String path, {
-    Map<String, dynamic>? query,
-  }) {
+  Future<dynamic> get(String path, {Map<String, dynamic>? query}) {
     return _send('GET', path, query: query);
   }
 
-  Future<dynamic> post(
-    String path, {
-    Object? body,
-  }) {
+  Future<dynamic> post(String path, {Object? body}) {
     return _send('POST', path, body: body);
   }
 
-  Future<dynamic> patch(
-    String path, {
-    Object? body,
-  }) {
+  Future<dynamic> patch(String path, {Object? body}) {
     return _send('PATCH', path, body: body);
+  }
+
+  /// Seeds the Django CSRF cookie/token before an authenticated mutation.
+  Future<void> bootstrapCsrf() async {
+    await get('/auth/csrf/');
   }
 
   /// Performs the request and returns the unwrapped `data` payload on success.
@@ -113,8 +109,7 @@ class ApiClient {
     final status = response.statusCode ?? 0;
     final data = response.data;
 
-    if (data is Map<String, dynamic> &&
-        data['data'] is Map<String, dynamic>) {
+    if (data is Map<String, dynamic> && data['data'] is Map<String, dynamic>) {
       final token = (data['data'] as Map<String, dynamic>)['csrf_token'];
       if (token is String) _csrfTokenValue = token;
     }
@@ -147,6 +142,9 @@ class ApiClient {
         errors: errors,
       );
     }
-    return ApiException(statusCode: status, message: 'Request failed ($status).');
+    return ApiException(
+      statusCode: status,
+      message: 'Request failed ($status).',
+    );
   }
 }
