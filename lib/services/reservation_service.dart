@@ -1,5 +1,6 @@
 import '../api/api_client.dart';
 import '../models/reservation.dart';
+import '../models/user_ref.dart';
 
 /// Web-service calls for the Match/Reservation module. Each method maps to one
 /// Django REST Framework endpoint under `/api/v1/`. The service only sends
@@ -8,6 +9,20 @@ class ReservationService {
   ReservationService(this._client);
 
   final ApiClient _client;
+
+  /// Current authenticated session user, or null when signed out.
+  Future<UserRef?> currentViewer() async {
+    final data = await _client.get('/auth/session/');
+    if (data is! Map<String, dynamic>) {
+      throw const FormatException('Unexpected auth session response.');
+    }
+    if (data['authenticated'] == false) return null;
+    if (data['authenticated'] != true ||
+        data['user'] is! Map<String, dynamic>) {
+      throw const FormatException('Unexpected auth session response.');
+    }
+    return UserRef.fromJson(data['user'] as Map<String, dynamic>);
+  }
 
   /// `GET /reservations/` — reservations the user participates in.
   /// [role] is `provider` or `receiver`; [status] is a backend status value
@@ -56,6 +71,7 @@ class ReservationService {
     required int listingId,
     required String quantity,
   }) async {
+    await _client.bootstrapCsrf();
     final data = await _client.post(
       '/listings/$listingId/claims/',
       body: {'quantity': quantity},
@@ -70,6 +86,7 @@ class ReservationService {
     required int requestId,
     required Map<String, dynamic> body,
   }) async {
+    await _client.bootstrapCsrf();
     final data = await _client.post('/requests/$requestId/offers/', body: body);
     return Reservation.fromJson(data as Map<String, dynamic>);
   }
@@ -81,6 +98,7 @@ class ReservationService {
     required String quantity,
     required int expectedVersion,
   }) async {
+    await _client.bootstrapCsrf();
     final data = await _client.patch(
       '/reservations/$id/',
       body: {'quantity': quantity, 'expected_version': expectedVersion},
@@ -93,6 +111,7 @@ class ReservationService {
     required int id,
     required int expectedVersion,
   }) async {
+    await _client.bootstrapCsrf();
     final data = await _client.post(
       '/reservations/$id/accept/',
       body: {'expected_version': expectedVersion},
@@ -106,6 +125,7 @@ class ReservationService {
     required String reason,
     required int expectedVersion,
   }) async {
+    await _client.bootstrapCsrf();
     final data = await _client.post(
       '/reservations/$id/reject/',
       body: {'reason': reason, 'expected_version': expectedVersion},
@@ -114,10 +134,8 @@ class ReservationService {
   }
 
   /// `POST /reservations/{id}/cancel/`. Requires [reason].
-  Future<Reservation> cancel({
-    required int id,
-    required String reason,
-  }) async {
+  Future<Reservation> cancel({required int id, required String reason}) async {
+    await _client.bootstrapCsrf();
     final data = await _client.post(
       '/reservations/$id/cancel/',
       body: {'reason': reason},

@@ -67,11 +67,19 @@ class ReservationTerms {
     this.resourceType,
     this.title,
     this.category,
+    this.description,
+    this.condition,
+    this.suitability = const [],
+    this.location,
+    this.storageNotes,
+    this.allergenNotes,
+    this.packagingStatus,
     this.quantity,
     this.unit,
     this.mode,
     this.unitPrice,
     this.totalPrice,
+    this.resourceDeadline,
   });
 
   /// Full terms map, so UI can show any additional keys without a model change.
@@ -79,11 +87,19 @@ class ReservationTerms {
   final String? resourceType;
   final String? title;
   final String? category;
+  final String? description;
+  final String? condition;
+  final List<String> suitability;
+  final Map<String, dynamic>? location;
+  final String? storageNotes;
+  final String? allergenNotes;
+  final String? packagingStatus;
   final String? quantity;
   final String? unit;
   final String? mode;
   final String? unitPrice;
   final String? totalPrice;
+  final String? resourceDeadline;
 
   factory ReservationTerms.fromJson(Map<String, dynamic> json) {
     String? s(String key) => json[key]?.toString();
@@ -92,11 +108,25 @@ class ReservationTerms {
       resourceType: s('resource_type'),
       title: s('title'),
       category: s('category'),
+      description: s('description'),
+      condition: s('condition'),
+      suitability:
+          (json['suitability'] as List?)?.whereType<String>().toList(
+            growable: false,
+          ) ??
+          const [],
+      location: json['location'] is Map<String, dynamic>
+          ? json['location'] as Map<String, dynamic>
+          : null,
+      storageNotes: s('storage_notes'),
+      allergenNotes: s('allergen_notes'),
+      packagingStatus: s('packaging_status'),
       quantity: s('quantity'),
       unit: s('unit'),
       mode: s('mode'),
       unitPrice: s('unit_price'),
       totalPrice: s('total_price'),
+      resourceDeadline: s('resource_deadline'),
     );
   }
 }
@@ -123,6 +153,37 @@ class CounterpartyContact {
   }
 }
 
+class ReservationPickup {
+  const ReservationPickup({
+    this.id,
+    required this.status,
+    this.scheduledAt,
+    this.location,
+    this.instructions,
+  });
+
+  final int? id;
+  final String status;
+  final DateTime? scheduledAt;
+  final Map<String, dynamic>? location;
+  final String? instructions;
+
+  factory ReservationPickup.fromJson(Map<String, dynamic> json) {
+    final scheduledAt = json['scheduled_at'];
+    return ReservationPickup(
+      id: json['id'] as int?,
+      status: (json['status'] as String?) ?? 'UNKNOWN',
+      scheduledAt: scheduledAt is String
+          ? DateTime.tryParse(scheduledAt)
+          : null,
+      location: json['location'] is Map<String, dynamic>
+          ? json['location'] as Map<String, dynamic>
+          : null,
+      instructions: json['instructions'] as String?,
+    );
+  }
+}
+
 /// A reservation as returned by `GET /reservations/` and `/reservations/{id}/`.
 class Reservation {
   const Reservation({
@@ -134,6 +195,8 @@ class Reservation {
     required this.receiver,
     required this.submittedById,
     required this.terms,
+    this.acceptedSnapshot,
+    this.pickup,
     this.listingId,
     this.requestId,
     this.acceptedAt,
@@ -152,6 +215,8 @@ class Reservation {
   final UserRef receiver;
   final int submittedById;
   final ReservationTerms terms;
+  final ReservationTerms? acceptedSnapshot;
+  final ReservationPickup? pickup;
   final int? listingId;
   final int? requestId;
   final DateTime? acceptedAt;
@@ -168,6 +233,8 @@ class Reservation {
     }
 
     final contactJson = json['counterparty_contact'];
+    final acceptedSnapshotJson = json['accepted_snapshot'];
+    final pickupJson = json['pickup'];
     return Reservation(
       id: json['id'] as int,
       version: (json['version'] as int?) ?? 0,
@@ -179,6 +246,12 @@ class Reservation {
       terms: ReservationTerms.fromJson(
         (json['terms'] as Map<String, dynamic>?) ?? const {},
       ),
+      acceptedSnapshot: acceptedSnapshotJson is Map<String, dynamic>
+          ? ReservationTerms.fromJson(acceptedSnapshotJson)
+          : null,
+      pickup: pickupJson is Map<String, dynamic>
+          ? ReservationPickup.fromJson(pickupJson)
+          : null,
       listingId: json['listing_id'] as int?,
       requestId: json['request_id'] as int?,
       acceptedAt: dt('accepted_at'),

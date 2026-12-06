@@ -1,60 +1,274 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../api/api_client.dart';
+import '../../api/api_exception.dart';
+import '../../models/reservation.dart';
+import '../../models/user_ref.dart';
+import '../../services/reservation_service.dart';
+import '../../theme/app_spacing.dart';
 import 'claim_form_page.dart';
 import 'offer_form_page.dart';
 import 'reservation_detail_page.dart';
+import 'reservation_widgets.dart';
 
-/// Daftar reservation milik user (provider/receiver).
-///
-/// Integrasi web service (Evan): GET /api/v1/reservations/
-/// Halaman ini adalah entry point modul Match/Reservation dan menjadi pusat
-/// navigasi ke detail reservation serta form claim/offer.
-class ReservationInboxPage extends StatelessWidget {
-  const ReservationInboxPage({super.key});
+class ReservationInboxPage extends StatefulWidget {
+  const ReservationInboxPage({super.key, this.service});
+
+  final ReservationService? service;
+
+  @override
+  State<ReservationInboxPage> createState() => _ReservationInboxPageState();
+}
+
+class _ReservationInboxPageState extends State<ReservationInboxPage> {
+  late final ReservationService _service =
+      widget.service ?? ReservationService(ApiClient());
+
+  ReservationPage? _pageData;
+  UserRef? _viewer;
+  Object? _loadError;
+  String? _viewerError;
+  bool _loading = true;
+  String? _role;
+  String? _status;
+  String? _sourceType;
+  int _page = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _loadError = null;
+      _viewerError = null;
+    });
+
+    try {
+      final pageData = await _service.list(
+        role: _role,
+        status: _status,
+        sourceType: _sourceType,
+        page: _page,
+        pageSize: 20,
+      );
+      if (!mounted) return;
+      setState(() => _pageData = pageData);
+
+      try {
+        final viewer = await _service.currentViewer();
+        if (mounted) setState(() => _viewer = viewer);
+      } on ApiException catch (error) {
+        if (mounted) setState(() => _viewerError = error.displayMessage);
+      } on FormatException catch (error) {
+        if (mounted) setState(() => _viewerError = error.message);
+      }
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _loadError = error);
+    } on FormatException catch (error) {
+      if (mounted) setState(() => _loadError = error);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _updateFilters({String? role, String? status, String? sourceType}) {
+    setState(() {
+      if (role != null) _role = role.isEmpty ? null : role;
+      if (status != null) _status = status.isEmpty ? null : status;
+      if (sourceType != null) {
+        _sourceType = sourceType.isEmpty ? null : sourceType;
+      }
+      _page = 1;
+    });
+    _load();
+  }
+
+  Future<void> _openClaimForm() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => ClaimFormPage(service: _service)),
+    );
+    if (mounted) _load();
+  }
+
+  Future<void> _openOfferForm() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => OfferFormPage(service: _service)),
+    );
+    if (mounted) _load();
+  }
+
+  Future<void> _openDetail(Reservation reservation) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) =>
+            ReservationDetailPage(id: reservation.id, service: _service),
+      ),
+    );
+    if (mounted) _load();
+  }
 
   @override
   Widget build(BuildContext context) {
-    // TODO(Evan): Ambil daftar reservation dari GET /api/v1/reservations/
-    // secara asinkron lalu tampilkan sebagai list. Saat ini placeholder.
-    //
-    // Halaman ini adalah root tab modul reservation di dalam HomePage yang
-    // sudah menyediakan AppBar, sehingga tidak membungkus dirinya dengan
-    // Scaffold. Halaman turunan (detail, claim, offer) memakai Scaffold sendiri
-    // agar tombol back tersedia saat di-push.
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+    final theme = Theme.of(context);
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(AppSpacing.pageInset),
         children: [
-          const Text('Daftar Reservation (placeholder)'),
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const ReservationDetailPage(),
+          Text(
+            'MATCH / RESERVASI',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.primary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.small),
+          Text('Reservasi saya', style: theme.textTheme.headlineMedium),
+          const SizedBox(height: AppSpacing.small),
+          Text(
+            'Pantau claim dan penawaran yang kamu ikuti sebagai provider maupun receiver.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.large),
+          Wrap(
+            spacing: AppSpacing.small,
+            runSpacing: AppSpacing.small,
+            children: [
+              FilledButton.icon(
+                onPressed: _openClaimForm,
+                icon: const Icon(Icons.inventory_2_outlined),
+                label: const Text('Claim listing'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _openOfferForm,
+                icon: const Icon(Icons.volunteer_activism_outlined),
+                label: const Text('Offer ke request'),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.extraLarge),
+          Text('Filter reservasi', style: theme.textTheme.titleLarge),
+          const SizedBox(height: AppSpacing.medium),
+          DropdownButtonFormField<String>(
+            key: ValueKey('role-${_role ?? 'all'}'),
+            initialValue: _role ?? '',
+            decoration: const InputDecoration(labelText: 'Peran'),
+            items: const [
+              DropdownMenuItem(value: '', child: Text('Semua peran')),
+              DropdownMenuItem(value: 'provider', child: Text('Provider')),
+              DropdownMenuItem(value: 'receiver', child: Text('Receiver')),
+            ],
+            onChanged: (value) => _updateFilters(role: value ?? ''),
+          ),
+          const SizedBox(height: AppSpacing.small),
+          DropdownButtonFormField<String>(
+            key: ValueKey('status-${_status ?? 'all'}'),
+            initialValue: _status ?? '',
+            decoration: const InputDecoration(labelText: 'Status'),
+            items: const [
+              DropdownMenuItem(value: '', child: Text('Semua status')),
+              DropdownMenuItem(value: 'PENDING', child: Text('Menunggu')),
+              DropdownMenuItem(value: 'ACCEPTED', child: Text('Diterima')),
+              DropdownMenuItem(value: 'REJECTED', child: Text('Ditolak')),
+              DropdownMenuItem(value: 'CANCELLED', child: Text('Dibatalkan')),
+            ],
+            onChanged: (value) => _updateFilters(status: value ?? ''),
+          ),
+          const SizedBox(height: AppSpacing.small),
+          DropdownButtonFormField<String>(
+            key: ValueKey('source-${_sourceType ?? 'all'}'),
+            initialValue: _sourceType ?? '',
+            decoration: const InputDecoration(labelText: 'Jenis pengajuan'),
+            items: const [
+              DropdownMenuItem(value: '', child: Text('Claim & penawaran')),
+              DropdownMenuItem(
+                value: 'LISTING_CLAIM',
+                child: Text('Claim listing'),
+              ),
+              DropdownMenuItem(
+                value: 'REQUEST_OFFER',
+                child: Text('Penawaran request'),
+              ),
+            ],
+            onChanged: (value) => _updateFilters(sourceType: value ?? ''),
+          ),
+          const SizedBox(height: AppSpacing.large),
+          if (_viewerError != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.medium),
+              child: Text(
+                'Identitas sesi belum dapat diverifikasi. Aksi reservasi '
+                'mungkin tidak tersedia. $_viewerError',
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+            ),
+          if (_loading && _pageData == null)
+            const Padding(
+              padding: EdgeInsets.all(AppSpacing.extraLarge),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_loadError != null)
+            MessageView(
+              icon: Icons.cloud_off_outlined,
+              message: _loadError is ApiException
+                  ? (_loadError as ApiException).displayMessage
+                  : describeError(_loadError!),
+              onRetry: _load,
+            )
+          else if (_pageData != null && _pageData!.results.isEmpty)
+            MessageView(
+              icon: Icons.handshake_outlined,
+              message:
+                  'Belum ada reservasi. Ajukan claim pada listing atau '
+                  'tawarkan resource ke request untuk memulai.',
+            )
+          else if (_pageData != null) ...[
+            Text(
+              '${_pageData!.count} reservasi',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.medium),
+            for (final reservation in _pageData!.results) ...[
+              ReservationCard(
+                reservation: reservation,
+                viewerId: _viewer?.id,
+                onTap: () => _openDetail(reservation),
+              ),
+              const SizedBox(height: AppSpacing.medium),
+            ],
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                OutlinedButton(
+                  onPressed: _page > 1
+                      ? () {
+                          setState(() => _page--);
+                          _load();
+                        }
+                      : null,
+                  child: const Text('Sebelumnya'),
                 ),
-              );
-            },
-            child: const Text('Lihat Detail Reservation'),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton(
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const ClaimFormPage()),
-              );
-            },
-            child: const Text('Claim Listing'),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton(
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const OfferFormPage()),
-              );
-            },
-            child: const Text('Offer ke Request'),
-          ),
+                Text('Halaman $_page'),
+                OutlinedButton(
+                  onPressed: _pageData!.next != null
+                      ? () {
+                          setState(() => _page++);
+                          _load();
+                        }
+                      : null,
+                  child: const Text('Berikutnya'),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
