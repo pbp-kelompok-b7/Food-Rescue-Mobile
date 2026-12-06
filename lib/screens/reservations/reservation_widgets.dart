@@ -1,13 +1,17 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:intl/intl.dart';
 
 import '../../api/api_exception.dart';
 import '../../models/reservation.dart';
+import '../../theme/app_spacing.dart';
+import '../../widgets/status_badge.dart';
 
 /// Converts an error into a user-facing message.
 String describeError(Object error) {
   if (error is ApiException) {
     return error.displayMessage;
   }
+  if (error is FormatException) return error.message;
   return 'Terjadi kesalahan: $error';
 }
 
@@ -16,38 +20,163 @@ void showErrorSnackBar(BuildContext context, Object error) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 }
 
-Color _statusColor(ColorScheme scheme, ReservationStatus status) {
-  switch (status) {
-    case ReservationStatus.pending:
-      return Colors.orange.shade700;
-    case ReservationStatus.accepted:
-      return Colors.green.shade700;
-    case ReservationStatus.rejected:
-      return scheme.error;
-    case ReservationStatus.cancelled:
-    case ReservationStatus.unknown:
-      return scheme.outline;
+StatusBadge reservationStatusBadge(ReservationStatus status) {
+  final (label, tone) = switch (status) {
+    ReservationStatus.pending => (
+      reservationStatusLabel(status),
+      StatusBadgeTone.info,
+    ),
+    ReservationStatus.accepted => (
+      reservationStatusLabel(status),
+      StatusBadgeTone.success,
+    ),
+    ReservationStatus.rejected => (
+      reservationStatusLabel(status),
+      StatusBadgeTone.danger,
+    ),
+    ReservationStatus.cancelled => (
+      reservationStatusLabel(status),
+      StatusBadgeTone.neutral,
+    ),
+    ReservationStatus.unknown => (
+      reservationStatusLabel(status),
+      StatusBadgeTone.neutral,
+    ),
+  };
+  return StatusBadge(label: label, tone: tone);
+}
+
+String reservationReference(int id) => 'RSV-${id.toString().padLeft(3, '0')}';
+
+String reservationSourceLabel(SourceType sourceType) {
+  switch (sourceType) {
+    case SourceType.listingClaim:
+      return 'Claim listing';
+    case SourceType.requestOffer:
+      return 'Penawaran request';
+    case SourceType.unknown:
+      return 'Reservasi';
   }
 }
 
-class ReservationStatusChip extends StatelessWidget {
-  const ReservationStatusChip({super.key, required this.status});
+bool reservationViewerIsApprover(Reservation reservation, int? viewerId) {
+  if (viewerId == null) return false;
+  final approverId = switch (reservation.sourceType) {
+    SourceType.listingClaim => reservation.provider.id,
+    SourceType.requestOffer => reservation.receiver.id,
+    SourceType.unknown => null,
+  };
+  if (approverId == null) return false;
+  return viewerId == approverId;
+}
 
-  final ReservationStatus status;
+String reservationFollowUp(Reservation reservation, int? viewerId) {
+  final isProvider = viewerId == reservation.provider.id;
+  final other = isProvider
+      ? reservation.receiver.displayName
+      : reservation.provider.displayName;
+  switch (reservation.status) {
+    case ReservationStatus.pending:
+      return reservationViewerIsApprover(reservation, viewerId)
+          ? '$other mengajukan ${formatDecimal(reservation.terms.quantity)} ${reservation.terms.unit ?? ''}'
+          : 'Menunggu keputusan ${reservation.sourceType == SourceType.listingClaim ? reservation.provider.displayName : reservation.receiver.displayName}';
+    case ReservationStatus.accepted:
+      return reservation.pickup == null
+          ? 'Koordinasikan waktu pickup dengan $other'
+          : 'Pickup ${reservation.pickup!.status.toLowerCase()}';
+    case ReservationStatus.rejected:
+      return 'Pengajuan ditolak';
+    case ReservationStatus.cancelled:
+      return 'Reservasi dibatalkan';
+    case ReservationStatus.unknown:
+      return 'Lihat detail reservasi';
+  }
+}
+
+class ReservationCard extends StatelessWidget {
+  const ReservationCard({
+    super.key,
+    required this.reservation,
+    required this.viewerId,
+    required this.onTap,
+  });
+
+  final Reservation reservation;
+  final int? viewerId;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final color = _statusColor(Theme.of(context).colorScheme, status);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color),
+    final theme = Theme.of(context);
+    final terms = reservation.acceptedSnapshot ?? reservation.terms;
+    final quantity = formatDecimal(terms.quantity);
+    final unit = terms.unit ?? '';
+    final sharing = terms.mode == 'SELL'
+        ? '${formatPrice(terms.unitPrice)} / $unit'
+        : 'Donasi';
+
+    return Card(
+      margin: EdgeInsets.zero,
+      color: theme.colorScheme.surface,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.control),
+        side: BorderSide(color: theme.colorScheme.outlineVariant),
       ),
-      child: Text(
-        reservationStatusLabel(status),
-        style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.large),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${reservationReference(reservation.id)} · ${reservationSourceLabel(reservation.sourceType)}',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  reservationStatusBadge(reservation.status),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.medium),
+              Text(
+                terms.title?.isNotEmpty == true
+                    ? terms.title!
+                    : reservationSourceLabel(reservation.sourceType),
+                style: theme.textTheme.titleLarge,
+              ),
+              const SizedBox(height: AppSpacing.small),
+              Text('$quantity $unit · $sharing'),
+              const SizedBox(height: AppSpacing.small),
+              Text(
+                reservationFollowUp(reservation, viewerId),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.small),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: onTap,
+                  icon: const Icon(Icons.arrow_forward),
+                  label: Text(
+                    reservation.status == ReservationStatus.pending &&
+                            reservationViewerIsApprover(reservation, viewerId)
+                        ? 'Tinjau'
+                        : 'Lihat detail',
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -80,7 +209,10 @@ class MessageView extends StatelessWidget {
             Text(message, textAlign: TextAlign.center),
             if (onRetry != null) ...[
               const SizedBox(height: 12),
-              OutlinedButton(onPressed: onRetry, child: const Text('Coba lagi')),
+              OutlinedButton(
+                onPressed: onRetry,
+                child: const Text('Coba lagi'),
+              ),
             ],
           ],
         ),
@@ -105,11 +237,15 @@ String formatPrice(String? value) {
   final number = double.tryParse(value);
   if (number == null) return value;
   if (number == 0) return 'Gratis';
-  final whole = number.round().toString();
-  final buffer = StringBuffer();
-  for (var i = 0; i < whole.length; i++) {
-    if (i > 0 && (whole.length - i) % 3 == 0) buffer.write('.');
-    buffer.write(whole[i]);
-  }
-  return 'Rp$buffer';
+  return NumberFormat.currency(
+    locale: 'id_ID',
+    symbol: 'Rp',
+    decimalDigits: 2,
+  ).format(number);
+}
+
+String formatDateTime(DateTime? value) {
+  if (value == null) return '—';
+  final jakarta = value.toUtc().add(const Duration(hours: 7));
+  return '${DateFormat('d MMM yyyy, HH.mm', 'id_ID').format(jakarta)} WIB';
 }

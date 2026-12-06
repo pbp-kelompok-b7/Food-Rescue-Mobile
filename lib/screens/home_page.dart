@@ -1,12 +1,16 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'pickups/pickup_page.dart';
+import '../api/api_client.dart';
+import '../services/reservation_service.dart';
 import 'request_board_page.dart';
 import 'reservations/reservation_inbox_page.dart';
 import 'supply_listing_page.dart';
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  const HomePage({super.key, this.reservationService});
+
+  final ReservationService? reservationService;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -14,6 +18,9 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   int _selectedIndex = 0;
+  bool _reservationTabVisited = false;
+  late final ReservationService _reservationService =
+      widget.reservationService ?? ReservationService(ApiClient());
 
   @override
   Widget build(BuildContext context) {
@@ -22,18 +29,24 @@ class _HomePageState extends State<HomePage> {
       body: SafeArea(
         child: IndexedStack(
           index: _selectedIndex,
-          children: const [
-            SupplyListingPage(),
-            RequestBoardPage(),
-            ReservationInboxPage(),
-            PickupPage(),
+          children: [
+            const SupplyListingPage(),
+            const RequestBoardPage(),
+            if (_reservationTabVisited)
+              ReservationInboxPage(service: _reservationService)
+            else
+              const SizedBox.shrink(),
+            const PickupPage(),
           ],
         ),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: (index) {
-          setState(() => _selectedIndex = index);
+          setState(() {
+            _selectedIndex = index;
+            if (index == 2) _reservationTabVisited = true;
+          });
         },
         destinations: const [
           NavigationDestination(
