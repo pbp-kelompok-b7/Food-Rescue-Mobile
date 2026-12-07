@@ -68,6 +68,10 @@ class ApiClient {
     return _send('PATCH', path, body: body);
   }
 
+  Future<dynamic> delete(String path) {
+    return _send('DELETE', path);
+  }
+
   /// Seeds the Django CSRF cookie/token before an authenticated mutation.
   Future<void> bootstrapCsrf() async {
     await get('/auth/csrf/');

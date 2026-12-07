@@ -13,6 +13,16 @@ class RequestService {
     return ResourceRequest.fromJson(data);
   }
 
+  Future<void> close(int id, String reason) async {
+    await _client.bootstrapCsrf();
+    await _client.post('/requests/$id/close/', body: {'reason': reason});
+  }
+
+  Future<void> remove(int id) async {
+    await _client.bootstrapCsrf();
+    await _client.delete('/requests/$id/');
+  }
+
   Future<RequestPage> listPublic({
     int page = 1,
     String search = '',

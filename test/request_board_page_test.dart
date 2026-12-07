@@ -100,6 +100,8 @@ void main() {
 
       expect(find.text('Detail permintaan'), findsOneWidget);
       expect(find.text('Edit Request'), findsNothing);
+      expect(find.text('Tutup Request'), findsNothing);
+      expect(find.text('Hapus / Arsipkan'), findsNothing);
       expect(find.text('1,25 kg dari 5 kg'), findsOneWidget);
       expect(find.text('Hanya donasi'), findsOneWidget);
 
