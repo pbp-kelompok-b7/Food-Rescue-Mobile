@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
+import '../services/request_service.dart';
 import '../services/reservation_service.dart';
 import 'pickup_page.dart';
 import 'request_board_page.dart';
@@ -21,8 +22,10 @@ class _HomePageState extends State<HomePage> {
   int _selectedIndex = 0;
   bool _requestTabVisited = false;
   bool _reservationTabVisited = false;
+  late final ApiClient _apiClient = ApiClient();
+  late final RequestService _requestService = RequestService(_apiClient);
   late final ReservationService _reservationService =
-      widget.reservationService ?? ReservationService(ApiClient());
+      widget.reservationService ?? ReservationService(_apiClient);
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +37,10 @@ class _HomePageState extends State<HomePage> {
           children: [
             const SupplyListingPage(),
             if (_requestTabVisited)
-              const RequestBoardPage()
+              RequestBoardPage(
+                service: _requestService,
+                reservationService: _reservationService,
+              )
             else
               const SizedBox.shrink(),
             if (_reservationTabVisited)

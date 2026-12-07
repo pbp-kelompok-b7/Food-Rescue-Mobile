@@ -6,6 +6,11 @@ class RequestService {
 
   final ApiClient _client;
 
+  Future<ResourceRequest> detail(int id) async {
+    final data = await _client.get('/requests/$id/') as Map<String, dynamic>;
+    return ResourceRequest.fromJson(data);
+  }
+
   Future<List<ResourceRequest>> listPublic() async {
     final data = await _client.get('/requests/') as Map<String, dynamic>;
     final results = data['results'] as List<dynamic>;

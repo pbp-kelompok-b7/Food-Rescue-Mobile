@@ -1,24 +1,30 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
 import '../models/resource_request.dart';
 import '../services/request_service.dart';
+import '../services/reservation_service.dart';
 import '../theme/app_spacing.dart';
+import 'requests/request_detail_page.dart';
+import 'requests/request_display.dart';
 
 class RequestBoardPage extends StatefulWidget {
-  const RequestBoardPage({super.key, this.service});
+  const RequestBoardPage({super.key, this.service, this.reservationService});
 
   final RequestService? service;
+  final ReservationService? reservationService;
 
   @override
   State<RequestBoardPage> createState() => _RequestBoardPageState();
 }
 
 class _RequestBoardPageState extends State<RequestBoardPage> {
+  late final ApiClient _apiClient = ApiClient();
   late final RequestService _service =
-      widget.service ?? RequestService(ApiClient());
+      widget.service ?? RequestService(_apiClient);
+  late final ReservationService _reservationService =
+      widget.reservationService ?? ReservationService(_apiClient);
   late Future<List<ResourceRequest>> _requests;
 
   @override
@@ -32,6 +38,18 @@ class _RequestBoardPageState extends State<RequestBoardPage> {
     setState(() {
       _requests = requests;
     });
+  }
+
+  void _openDetail(ResourceRequest request) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => RequestDetailPage(
+          requestId: request.id,
+          service: _service,
+          reservationService: _reservationService,
+        ),
+      ),
+    );
   }
 
   @override
@@ -73,7 +91,11 @@ class _RequestBoardPageState extends State<RequestBoardPage> {
               ),
             ] else
               for (final request in requests)
-                _RequestCard(key: ValueKey(request.id), request: request),
+                _RequestCard(
+                  key: ValueKey(request.id),
+                  request: request,
+                  onTap: () => _openDetail(request),
+                ),
           ],
         );
       },
@@ -82,55 +104,50 @@ class _RequestBoardPageState extends State<RequestBoardPage> {
 }
 
 class _RequestCard extends StatelessWidget {
-  const _RequestCard({super.key, required this.request});
+  const _RequestCard({super.key, required this.request, required this.onTap});
 
   final ResourceRequest request;
-
-  static const _categoryLabels = {
-    'prepared_meal': 'Makanan siap saji',
-    'bakery': 'Roti dan kue',
-    'snack': 'Makanan ringan',
-    'coffee_grounds': 'Ampas kopi',
-    'fruit_vegetable_scraps': 'Sisa buah dan sayuran',
-    'eggshells': 'Cangkang telur',
-  };
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final category =
-        _categoryLabels[request.category] ??
-        request.category.replaceAll('_', ' ');
-    final rawQuantity = request.quantityRemaining;
-    final quantity = rawQuantity.contains('.')
-        ? rawQuantity
-              .replaceFirst(RegExp(r'0+$'), '')
-              .replaceFirst(RegExp(r'\.$'), '')
-              .replaceFirst('.', ',')
-        : rawQuantity;
-    final unit = switch (request.unit) {
-      'PCS' => 'buah',
-      'BOX' => 'boks',
-      _ => request.unit.toLowerCase(),
-    };
-    final jakarta = request.validUntil.toUtc().add(const Duration(hours: 7));
-    final deadline = DateFormat('dd/MM/yyyy, HH.mm').format(jakarta);
+    final quantity = formatRequestQuantity(
+      request.quantityRemaining,
+      request.unit,
+    );
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.medium),
       child: Card(
         margin: EdgeInsets.zero,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.large),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(category, style: theme.textTheme.titleLarge),
-              const SizedBox(height: AppSpacing.small),
-              Text('Dibutuhkan: $quantity $unit'),
-              Text('Lokasi: ${request.area}'),
-              Text('Batas permintaan: $deadline WIB'),
-            ],
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.large),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        requestCategoryLabel(request.category),
+                        style: theme.textTheme.titleLarge,
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.small),
+                Text('Dibutuhkan: $quantity'),
+                Text('Lokasi: ${request.area}'),
+                Text(
+                  'Batas permintaan: ${formatRequestDeadline(request.validUntil)}',
+                ),
+              ],
+            ),
           ),
         ),
       ),
