@@ -13,6 +13,7 @@ import 'edit_pickup_instructions_page.dart';
 import 'pickup_formatters.dart';
 import 'pickup_role.dart';
 import '../reservations/reservation_detail_page.dart';
+import '../reservations/reservation_widgets.dart' show MessageView;
 
 class PickupDetailPage extends StatefulWidget {
   const PickupDetailPage({
@@ -118,7 +119,15 @@ class _PickupDetailPageState extends State<PickupDetailPage> {
       final updated = await action();
       await _refreshAfterAction(updated);
     } on ApiException catch (error) {
-      if (mounted) setState(() => _actionError = error.displayMessage);
+      if (mounted) {
+        setState(() {
+          if (error.isUnauthenticated) {
+            _loadError = error;
+          } else {
+            _actionError = error.displayMessage;
+          }
+        });
+      }
     } on FormatException catch (error) {
       if (mounted) setState(() => _actionError = error.message);
     } finally {
@@ -155,14 +164,11 @@ class _PickupDetailPageState extends State<PickupDetailPage> {
           : (_loadError as FormatException).message;
       return Scaffold(
         appBar: AppBar(title: const Text('Detail pickup')),
-        body: Center(child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.pageInset),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(message, textAlign: TextAlign.center),
-            const SizedBox(height: AppSpacing.medium),
-            FilledButton(onPressed: _load, child: const Text('Coba lagi')),
-          ]),
-        )),
+        body: MessageView(
+          icon: Icons.cloud_off_outlined,
+          message: message,
+          onRetry: _load,
+        ),
       );
     }
     return Scaffold(
@@ -405,38 +411,10 @@ class _PickupDetailPageState extends State<PickupDetailPage> {
   }
 
   Future<void> _markNoShow(BuildContext context) async {
-    final reason = await showDialog<String>(context: context, builder: (dialogContext) {
-      final controller = TextEditingController();
-      String? error;
-      return StatefulBuilder(builder: (dialogContext, setDialogState) => AlertDialog(
-        title: const Text('Tandai pickup tidak hadir?'),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Jika receiver tidak hadir, pickup dan reservasi akan ditandai sesuai aturan no-show.'),
-          const SizedBox(height: AppSpacing.large),
-          TextField(
-            controller: controller,
-            maxLength: 1000,
-            maxLines: 4,
-            onChanged: (_) => setDialogState(() => error = null),
-            decoration: InputDecoration(labelText: 'Alasan no-show (wajib)', errorText: error),
-          ),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Batal')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
-            onPressed: () {
-              if (controller.text.trim().isEmpty) {
-                setDialogState(() => error = 'Alasan wajib diisi.');
-                return;
-              }
-              Navigator.pop(dialogContext, controller.text.trim());
-            },
-            child: const Text('Ya, tandai tidak hadir'),
-          ),
-        ],
-      ));
-    });
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (_) => const _NoShowDialog(),
+    );
     if (reason == null || !context.mounted) return;
     await _performAction(() => _pickupService.noShow(id: pickup.id!, reason: reason));
   }
@@ -465,7 +443,15 @@ class _PickupDetailPageState extends State<PickupDetailPage> {
           });
         }
       } on ApiException catch (error) {
-        if (mounted) setState(() => _actionError = error.displayMessage);
+        if (mounted) {
+          setState(() {
+            if (error.isUnauthenticated) {
+              _loadError = error;
+            } else {
+              _actionError = error.displayMessage;
+            }
+          });
+        }
       } on FormatException catch (error) {
         if (mounted) setState(() => _actionError = error.message);
       } finally {
@@ -517,5 +503,137 @@ class _PickupDetailPageState extends State<PickupDetailPage> {
         service: _reservationService,
       ),
     ));
+  }
+}
+
+class _NoShowDialog extends StatefulWidget {
+  const _NoShowDialog();
+
+  @override
+  State<_NoShowDialog> createState() => _NoShowDialogState();
+}
+
+class _NoShowDialogState extends State<_NoShowDialog> {
+  static const _maxReasonLength = 1000;
+
+  final _controller = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.pageInset,
+        vertical: AppSpacing.extraLarge,
+      ),
+      backgroundColor: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.dialog),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: 390,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.86,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.extraLarge),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Tandai pickup tidak hadir?',
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  fontVariations: const [FontVariation.weight(700)],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.extraLarge),
+              Text(
+                'Jika receiver tidak hadir, pickup akan ditandai tidak hadir dan reservasi dibatalkan. Tindakan ini tidak dapat dibuka kembali.',
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.extraLarge),
+              Text(
+                'Alasan no-show (wajib)',
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.small),
+              TextField(
+                controller: _controller,
+                maxLength: _maxReasonLength,
+                minLines: 4,
+                maxLines: 4,
+                textAlignVertical: TextAlignVertical.top,
+                onChanged: (_) => setState(() => _error = null),
+                decoration: InputDecoration(
+                  hintText: 'Jelaskan alasan receiver tercatat tidak hadir.',
+                  errorText: _error,
+                  counterText: '',
+                  alignLabelWithHint: true,
+                  contentPadding: const EdgeInsets.all(AppSpacing.medium),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.control),
+                  ),
+                ),
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '${_controller.text.length}/1.000 karakter',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.large),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Batal'),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.medium),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: colors.error,
+                    foregroundColor: colors.onError,
+                  ),
+                  onPressed: _submit,
+                  child: const Text('Ya, tandai tidak hadir'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _submit() {
+    final reason = _controller.text.trim();
+    if (reason.isEmpty) {
+      setState(() => _error = 'Alasan wajib diisi.');
+      return;
+    }
+    Navigator.pop(context, reason);
   }
 }

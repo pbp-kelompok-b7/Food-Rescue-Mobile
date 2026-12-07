@@ -7,6 +7,7 @@ import '../../models/reservation.dart';
 import '../../services/pickup_service.dart';
 import '../../services/reservation_service.dart';
 import '../../theme/app_spacing.dart';
+import '../reservations/reservation_widgets.dart' show MessageView;
 import 'pickup_formatters.dart';
 
 class SchedulePickupPage extends StatefulWidget {
@@ -47,6 +48,8 @@ class _SchedulePickupPageState extends State<SchedulePickupPage> {
   TimeOfDay _time = TimeOfDay.now();
   final _instructions = TextEditingController();
   String? _scheduleError;
+  String? _sessionExpiredMessage;
+  Future<void> Function()? _retryExpiredAction;
   bool _submitting = false;
   bool _cancelling = false;
 
@@ -110,7 +113,16 @@ class _SchedulePickupPageState extends State<SchedulePickupPage> {
       );
       if (mounted) Navigator.pop<Pickup>(context, pickup);
     } on ApiException catch (error) {
-      if (mounted) setState(() => _scheduleError = error.displayMessage);
+      if (mounted) {
+        setState(() {
+          if (error.isUnauthenticated) {
+            _sessionExpiredMessage = error.displayMessage;
+            _retryExpiredAction = _submit;
+          } else {
+            _scheduleError = error.displayMessage;
+          }
+        });
+      }
     } on FormatException catch (error) {
       if (mounted) setState(() => _scheduleError = error.message);
     } finally {
@@ -140,12 +152,28 @@ class _SchedulePickupPageState extends State<SchedulePickupPage> {
       );
       if (mounted) Navigator.pop<Pickup>(context);
     } on ApiException catch (error) {
-      if (mounted) setState(() => _scheduleError = error.displayMessage);
+      if (mounted) {
+        setState(() {
+          if (error.isUnauthenticated) {
+            _sessionExpiredMessage = error.displayMessage;
+            _retryExpiredAction = _cancelReservation;
+          } else {
+            _scheduleError = error.displayMessage;
+          }
+        });
+      }
     } on FormatException catch (error) {
       if (mounted) setState(() => _scheduleError = error.message);
     } finally {
       if (mounted) setState(() => _cancelling = false);
     }
+  }
+
+  Future<void> _retryAfterSessionError() async {
+    final retry = _retryExpiredAction;
+    if (retry == null) return;
+    setState(() => _sessionExpiredMessage = null);
+    await retry();
   }
 
   @override
@@ -158,6 +186,23 @@ class _SchedulePickupPageState extends State<SchedulePickupPage> {
     final reservationAccepted = widget.reservationStatus == ReservationStatus.accepted;
     final canSchedule = isProvider && reservationAccepted && !widget.pickupExists &&
         widget.contactsReady && widget.location.isNotEmpty && canPickDate;
+    if (_sessionExpiredMessage != null) {
+      return Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            tooltip: 'Kembali',
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.pop(context),
+          ),
+          title: const Text('Atur pickup'),
+        ),
+        body: MessageView(
+          icon: Icons.cloud_off_outlined,
+          message: _sessionExpiredMessage!,
+          onRetry: _retryAfterSessionError,
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(

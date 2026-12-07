@@ -8,6 +8,7 @@ import '../../models/user_ref.dart';
 import '../../services/pickup_service.dart';
 import '../../services/reservation_service.dart';
 import '../../theme/app_spacing.dart';
+import '../reservations/reservation_widgets.dart' show MessageView;
 import '../../widgets/status_badge.dart';
 import 'pickup_detail_page.dart';
 import 'pickup_formatters.dart';
@@ -87,7 +88,15 @@ class _PickupListPageState extends State<PickupListPage> {
             setState(() => _reservationsToSchedule = const []);
           }
         } on ApiException catch (error) {
-          if (mounted) setState(() => _scheduleLoadError = error.displayMessage);
+          if (mounted) {
+            setState(() {
+              if (error.isUnauthenticated) {
+                _loadError = error;
+              } else {
+                _scheduleLoadError = error.displayMessage;
+              }
+            });
+          }
         } on FormatException catch (error) {
           if (mounted) setState(() => _scheduleLoadError = error.message);
         } finally {
@@ -242,9 +251,13 @@ class _PickupListPageState extends State<PickupListPage> {
             child: Center(child: CircularProgressIndicator()),
           )
         else if (_loadError != null)
-          _errorCard(context, _loadError is ApiException
-              ? (_loadError as ApiException).displayMessage
-              : (_loadError as FormatException).message)
+          MessageView(
+            icon: Icons.cloud_off_outlined,
+            message: _loadError is ApiException
+                ? (_loadError as ApiException).displayMessage
+                : (_loadError as FormatException).message,
+            onRetry: _load,
+          )
         else if (pickups.isEmpty)
           _emptyState(context)
         else
@@ -279,7 +292,11 @@ class _PickupListPageState extends State<PickupListPage> {
           if (_loadingSchedules)
             const Center(child: CircularProgressIndicator())
           else if (_scheduleLoadError != null)
-            _errorCard(context, _scheduleLoadError!)
+            MessageView(
+              icon: Icons.cloud_off_outlined,
+              message: _scheduleLoadError!,
+              onRetry: _load,
+            )
           else if (_reservationsToSchedule.isEmpty)
             Text('Tidak ada reservasi provider yang menunggu jadwal pickup.',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant))
@@ -426,18 +443,6 @@ class _PickupListPageState extends State<PickupListPage> {
       ]),
     ));
   }
-
-  Widget _errorCard(BuildContext context, String message) => Card(
-    color: Theme.of(context).colorScheme.errorContainer,
-    child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.large),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(message),
-        const SizedBox(height: AppSpacing.small),
-        TextButton(onPressed: _load, child: const Text('Coba lagi')),
-      ]),
-    ),
-  );
 
   Widget _fieldLabel(BuildContext context, String label) => Text(
     label,
