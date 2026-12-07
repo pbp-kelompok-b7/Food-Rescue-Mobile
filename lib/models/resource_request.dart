@@ -1,3 +1,5 @@
+import 'request_location.dart';
+
 class ResourceRequest {
   const ResourceRequest({
     required this.id,
@@ -12,6 +14,8 @@ class ResourceRequest {
     required this.donateOnly,
     required this.isArchived,
     this.maxUnitPrice,
+    this.resourceType,
+    this.location,
   });
 
   final int id;
@@ -26,6 +30,8 @@ class ResourceRequest {
   final bool donateOnly;
   final bool isArchived;
   final String? maxUnitPrice;
+  final String? resourceType;
+  final RequestLocation? location;
 
   factory ResourceRequest.fromJson(Map<String, dynamic> json) {
     final location = json['location'] as Map<String, dynamic>;
@@ -42,6 +48,13 @@ class ResourceRequest {
       donateOnly: json['donate_only'] as bool,
       isArchived: json['archived_at'] != null,
       maxUnitPrice: json['max_unit_price'] as String?,
+      resourceType: json['resource_type'] as String?,
+      location:
+          location['label'] is String &&
+              location['latitude'] is num &&
+              location['longitude'] is num
+          ? RequestLocation.fromJson(location)
+          : null,
     );
   }
 }

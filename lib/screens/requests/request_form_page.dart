@@ -3,15 +3,17 @@ import 'package:flutter/material.dart';
 import '../../api/api_exception.dart';
 import '../../models/request_browse.dart';
 import '../../models/request_location.dart';
+import '../../models/resource_request.dart';
 import '../../services/request_service.dart';
 import '../../theme/app_spacing.dart';
 import 'request_display.dart';
 import 'request_location_page.dart';
 
 class RequestFormPage extends StatefulWidget {
-  const RequestFormPage({super.key, required this.service});
+  const RequestFormPage({super.key, required this.service, this.initial});
 
   final RequestService service;
+  final ResourceRequest? initial;
 
   @override
   State<RequestFormPage> createState() => _RequestFormPageState();
@@ -19,17 +21,25 @@ class RequestFormPage extends StatefulWidget {
 
 class _RequestFormPageState extends State<RequestFormPage> {
   final _form = GlobalKey<FormState>();
-  final _quantity = TextEditingController();
-  final _price = TextEditingController();
+  late final _quantity = TextEditingController(
+    text: widget.initial == null
+        ? null
+        : formatRequestDecimal(widget.initial!.quantityNeeded),
+  );
+  late final _price = TextEditingController(
+    text: formatRequestDecimal(widget.initial?.maxUnitPrice ?? ''),
+  );
   late Future<RequestFilterOptions> _options = widget.service.filterOptions();
-  String? _resourceType;
-  String? _category;
-  String? _intendedUse;
-  RequestUnitOption? _unit;
-  RequestLocation? _location;
-  DateTime? _deadline;
-  bool _donateOnly = false;
+  late String? _resourceType = widget.initial?.resourceType;
+  late String? _category = widget.initial?.category;
+  late String? _intendedUse = widget.initial?.intendedUse;
+  late String? _unit = widget.initial?.unit;
+  late RequestLocation? _location = widget.initial?.location;
+  late DateTime? _deadline = widget.initial?.validUntil;
+  late bool _donateOnly = widget.initial?.donateOnly ?? false;
   bool _saving = false;
+  bool _unitConflict = false;
+  bool _resourceFieldsLocked = false;
   String? _error;
 
   @override
@@ -87,41 +97,73 @@ class _RequestFormPageState extends State<RequestFormPage> {
     FocusScope.of(context).unfocus();
     setState(() {
       _saving = true;
+      _unitConflict = false;
       _error = null;
     });
     try {
       final price = _decimal(_price.text);
-      await widget.service.create(
+      final saved = await widget.service.save(
+        original: widget.initial,
         resourceType: _resourceType!,
         category: _category!,
         intendedUse: _intendedUse!,
         quantity: _decimal(_quantity.text),
-        unit: _unit!.code,
+        unit: _unit!,
         location: _location!,
         donateOnly: _donateOnly,
         maxUnitPrice: _donateOnly || price.isEmpty ? null : price,
         validUntil: _deadline!,
       );
-      if (mounted) Navigator.pop(context, true);
+      if (!mounted) return;
+      if (saved) {
+        Navigator.pop(context, true);
+      } else {
+        setState(() => _error = 'Belum ada perubahan untuk disimpan.');
+      }
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.isUnauthenticated
-            ? 'Sesi berakhir. Masuk kembali ke Food Rescue, lalu coba lagi.'
-            : error.displayMessage;
+        final codes = error.codes;
+        _unitConflict = codes.contains('unit_locked');
+        if (error.isUnauthenticated) {
+          _error =
+              'Sesi berakhir. Masuk kembali ke Food Rescue, lalu coba lagi.';
+        } else if (_unitConflict) {
+          _error = 'Jenis, kategori, peruntukan, dan satuan terkunci karena sudah ada riwayat reservasi.';
+        } else if (codes.contains('quantity_floor')) {
+          _error = 'Jumlah kebutuhan tidak boleh kurang dari jumlah yang sudah dialokasikan dan terpenuhi.';
+        } else {
+          _error = error.displayMessage;
+        }
       });
     } finally {
       if (mounted) setState(() => _saving = false);
     }
   }
 
+  void _restoreResourceFields() {
+    final initial = widget.initial!;
+    setState(() {
+      _resourceType = initial.resourceType;
+      _category = initial.category;
+      _intendedUse = initial.intendedUse;
+      _unit = initial.unit;
+      _resourceFieldsLocked = true;
+      _unitConflict = false;
+      _error = null;
+    });
+  }
+
   String _decimal(String value) => value.trim().replaceAll(',', '.');
 
-  String? _validateNumber(String value, {required bool quantity}) {
+  String? _validateNumber(
+    String value, {
+    required bool quantity,
+    required int decimals,
+  }) {
     final number = _decimal(value);
     if (number.isEmpty) return quantity ? 'Isi jumlah kebutuhan.' : null;
     final parts = number.split('.');
-    final decimals = quantity ? (_unit?.decimals ?? 3) : 2;
     final wholeDigits = quantity ? 12 : 13;
     final digits = RegExp(r'^\d+$');
     if (parts.length > 2 ||
@@ -145,7 +187,9 @@ class _RequestFormPageState extends State<RequestFormPage> {
     return PopScope(
       canPop: !_saving,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Buat Request')),
+        appBar: AppBar(
+          title: Text(widget.initial == null ? 'Buat Request' : 'Edit Request'),
+        ),
         body: SafeArea(
           child: FutureBuilder<RequestFilterOptions>(
             future: _options,
@@ -182,6 +226,12 @@ class _RequestFormPageState extends State<RequestFormPage> {
 
   Widget _buildForm(RequestFilterOptions options) {
     final theme = Theme.of(context);
+    final quantityDecimals =
+        options.units
+            .where((unit) => unit.code == _unit)
+            .firstOrNull
+            ?.decimals ??
+        3;
     const gap = SizedBox(height: AppSpacing.medium);
     return SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpacing.pageInset),
@@ -227,25 +277,26 @@ class _RequestFormPageState extends State<RequestFormPage> {
             gap,
             _select(
               label: 'Satuan',
-              value: _unit?.code,
+              value: _unit,
               items: [
                 for (final unit in options.units)
                   (code: unit.code, label: unit.label),
               ],
-              onChanged: (code) => setState(() {
-                _unit = options.units.firstWhere((unit) => unit.code == code);
-              }),
+              onChanged: (code) => setState(() => _unit = code),
             ),
             gap,
             TextFormField(
               controller: _quantity,
               enabled: !_saving,
               keyboardType: TextInputType.numberWithOptions(
-                decimal: _unit?.decimals != 0,
+                decimal: quantityDecimals != 0,
               ),
               decoration: const InputDecoration(labelText: 'Jumlah kebutuhan'),
-              validator: (value) =>
-                  _validateNumber(value ?? '', quantity: true),
+              validator: (value) => _validateNumber(
+                value ?? '',
+                quantity: true,
+                decimals: quantityDecimals,
+              ),
             ),
             gap,
             SwitchListTile(
@@ -268,12 +319,13 @@ class _RequestFormPageState extends State<RequestFormPage> {
                   prefixText: 'Rp ',
                 ),
                 validator: (value) =>
-                    _validateNumber(value ?? '', quantity: false),
+                    _validateNumber(value ?? '', quantity: false, decimals: 2),
               ),
             const SizedBox(height: AppSpacing.large),
             Text('Lokasi dan batas waktu', style: theme.textTheme.titleLarge),
             gap,
             FormField<RequestLocation>(
+              initialValue: _location,
               validator: (value) =>
                   value == null ? 'Pilih lokasi kebutuhan.' : null,
               builder: (field) {
@@ -291,8 +343,11 @@ class _RequestFormPageState extends State<RequestFormPage> {
             ),
             gap,
             FormField<DateTime>(
+              initialValue: _deadline,
               validator: (value) =>
-                  value == null || !value.isAfter(DateTime.now())
+                  value == null ||
+                      (value != widget.initial?.validUntil &&
+                          !value.isAfter(DateTime.now()))
                   ? 'Pilih batas waktu yang masih akan datang.'
                   : null,
               builder: (field) => _picker(
@@ -308,11 +363,22 @@ class _RequestFormPageState extends State<RequestFormPage> {
             const SizedBox(height: AppSpacing.large),
             if (_error != null) ...[
               Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+              if (_unitConflict && widget.initial != null)
+                TextButton(
+                  onPressed: _restoreResourceFields,
+                  child: const Text('Pulihkan pilihan resource'),
+                ),
               gap,
             ],
             FilledButton(
               onPressed: _saving ? null : _submit,
-              child: Text(_saving ? 'Menyimpan…' : 'Simpan Request'),
+              child: Text(
+                _saving
+                    ? 'Menyimpan…'
+                    : widget.initial == null
+                    ? 'Simpan Request'
+                    : 'Simpan Perubahan',
+              ),
             ),
           ],
         ),
@@ -327,15 +393,17 @@ class _RequestFormPageState extends State<RequestFormPage> {
     required List<RequestFilterOption> items,
     required ValueChanged<String?> onChanged,
   }) => DropdownButtonFormField<String>(
-    key: key,
-    initialValue: value,
+    key: ValueKey((label, key, _resourceFieldsLocked)),
+    initialValue: items.any((item) => item.code == value) ? value : null,
     isExpanded: true,
     decoration: InputDecoration(labelText: label),
     items: [
       for (final item in items)
         DropdownMenuItem(value: item.code, child: Text(item.label)),
     ],
-    onChanged: _saving || items.isEmpty ? null : onChanged,
+    onChanged: _saving || _resourceFieldsLocked || items.isEmpty
+        ? null
+        : onChanged,
     validator: (value) =>
         value == null ? 'Pilih ${label.toLowerCase()}.' : null,
   );

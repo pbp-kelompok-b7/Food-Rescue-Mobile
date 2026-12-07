@@ -116,6 +116,7 @@ class _RequestBoardPageState extends State<RequestBoardPage> {
           service: _service,
           reservationService: _reservationService,
           owned: widget.mine,
+          onEdited: widget.mine ? _reload : null,
         ),
       ),
     );

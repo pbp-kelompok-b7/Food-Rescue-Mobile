@@ -69,7 +69,8 @@ class RequestService {
     ];
   }
 
-  Future<void> create({
+  Future<bool> save({
+    ResourceRequest? original,
     required String resourceType,
     required String category,
     required String intendedUse,
@@ -80,20 +81,36 @@ class RequestService {
     required String? maxUnitPrice,
     required DateTime validUntil,
   }) async {
-    await _client.bootstrapCsrf();
-    await _client.post(
-      '/requests/',
-      body: {
-        'resource_type': resourceType,
-        'category': category,
-        'intended_use': intendedUse,
+    final oldLocation = original?.location;
+    final body = <String, dynamic>{
+      if (resourceType != original?.resourceType) 'resource_type': resourceType,
+      if (category != original?.category) 'category': category,
+      if (intendedUse != original?.intendedUse) 'intended_use': intendedUse,
+      if (double.tryParse(quantity) !=
+          double.tryParse(original?.quantityNeeded ?? ''))
         'quantity_needed': quantity,
-        'unit': unit,
+      if (unit != original?.unit) 'unit': unit,
+      if (location.label != oldLocation?.label ||
+          location.area != oldLocation?.area ||
+          location.latitude != oldLocation?.latitude ||
+          location.longitude != oldLocation?.longitude)
         'location': location.toJson(),
-        'donate_only': donateOnly,
+      if (donateOnly != original?.donateOnly) 'donate_only': donateOnly,
+      if (original == null ||
+          (!(donateOnly && original.donateOnly) &&
+              double.tryParse(maxUnitPrice ?? '') !=
+                  double.tryParse(original.maxUnitPrice ?? '')))
         'max_unit_price': maxUnitPrice,
+      if (validUntil != original?.validUntil)
         'valid_until': validUntil.toUtc().toIso8601String(),
-      },
-    );
+    };
+    if (body.isEmpty) return false;
+    await _client.bootstrapCsrf();
+    if (original == null) {
+      await _client.post('/requests/', body: body);
+    } else {
+      await _client.patch('/requests/${original.id}/', body: body);
+    }
+    return true;
   }
 }
