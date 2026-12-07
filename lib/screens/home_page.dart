@@ -19,6 +19,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   int _selectedIndex = 0;
+  bool _requestTabVisited = false;
   bool _reservationTabVisited = false;
   late final ReservationService _reservationService =
       widget.reservationService ?? ReservationService(ApiClient());
@@ -32,7 +33,10 @@ class _HomePageState extends State<HomePage> {
           index: _selectedIndex,
           children: [
             const SupplyListingPage(),
-            const RequestBoardPage(),
+            if (_requestTabVisited)
+              const RequestBoardPage()
+            else
+              const SizedBox.shrink(),
             if (_reservationTabVisited)
               ReservationInboxPage(service: _reservationService)
             else
@@ -46,6 +50,7 @@ class _HomePageState extends State<HomePage> {
         onDestinationSelected: (index) {
           setState(() {
             _selectedIndex = index;
+            if (index == 1) _requestTabVisited = true;
             if (index == 2) _reservationTabVisited = true;
           });
         },
