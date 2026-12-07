@@ -1,4 +1,5 @@
 import '../api/api_client.dart';
+import '../models/request_browse.dart';
 import '../models/resource_request.dart';
 
 class RequestService {
@@ -11,12 +12,26 @@ class RequestService {
     return ResourceRequest.fromJson(data);
   }
 
-  Future<List<ResourceRequest>> listPublic() async {
-    final data = await _client.get('/requests/') as Map<String, dynamic>;
-    final results = data['results'] as List<dynamic>;
-    return [
-      for (final entry in results)
-        ResourceRequest.fromJson(entry as Map<String, dynamic>),
-    ];
+  Future<RequestPage> listPublic({
+    int page = 1,
+    String search = '',
+    String area = '',
+    RequestFilters filters = const RequestFilters(),
+  }) async {
+    final data = await _client.get(
+      '/requests/',
+      query: {
+        'page': page,
+        if (search.isNotEmpty) 'q': search,
+        if (area.isNotEmpty) 'area': area,
+        ...filters.toQuery(),
+      },
+    ) as Map<String, dynamic>;
+    return RequestPage.fromJson(data);
+  }
+
+  Future<RequestFilterOptions> filterOptions() async {
+    final data = await _client.get('/reference-data/') as Map<String, dynamic>;
+    return RequestFilterOptions.fromJson(data);
   }
 }
