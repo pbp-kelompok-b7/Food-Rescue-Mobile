@@ -1,21 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../api/api_client.dart';
+import '../../api/api_exception.dart';
+import '../../models/pickup.dart';
 import '../../models/reservation.dart';
+import '../../services/pickup_service.dart';
+import '../../services/reservation_service.dart';
 import '../../theme/app_spacing.dart';
 import 'pickup_formatters.dart';
-
-/// Request body accepted by PickupScheduleSerializer in the backend.
-class PickupScheduleSubmission {
-  const PickupScheduleSubmission({required this.scheduledAt, required this.instructions});
-
-  final String scheduledAt;
-  final String? instructions;
-
-  Map<String, dynamic> toJson() => {
-    'scheduled_at': scheduledAt,
-    'instructions': instructions,
-  };
-}
 
 class SchedulePickupPage extends StatefulWidget {
   const SchedulePickupPage({
@@ -29,6 +21,8 @@ class SchedulePickupPage extends StatefulWidget {
     required this.contactsReady,
     required this.resourceDeadline,
     required this.location,
+    this.pickupService,
+    this.reservationService,
   });
 
   /// Values come from the accepted reservation and its accepted snapshot.
@@ -41,6 +35,8 @@ class SchedulePickupPage extends StatefulWidget {
   final bool contactsReady;
   final DateTime resourceDeadline;
   final Map<String, dynamic> location;
+  final PickupService? pickupService;
+  final ReservationService? reservationService;
 
   @override
   State<SchedulePickupPage> createState() => _SchedulePickupPageState();
@@ -51,6 +47,8 @@ class _SchedulePickupPageState extends State<SchedulePickupPage> {
   TimeOfDay _time = TimeOfDay.now();
   final _instructions = TextEditingController();
   String? _scheduleError;
+  bool _submitting = false;
+  bool _cancelling = false;
 
   @override
   void initState() {
@@ -81,7 +79,7 @@ class _SchedulePickupPageState extends State<SchedulePickupPage> {
       '${value.hour.toString().padLeft(2, '0')}:'
       '${value.minute.toString().padLeft(2, '0')}:00+07:00';
 
-  void _submit() {
+  Future<void> _submit() async {
     final canSchedule = widget.currentUserId == widget.providerId &&
         widget.reservationStatus == ReservationStatus.accepted &&
         !widget.pickupExists && widget.contactsReady &&
@@ -103,11 +101,51 @@ class _SchedulePickupPageState extends State<SchedulePickupPage> {
       return;
     }
     final text = _instructions.text.trim();
-    setState(() => _scheduleError = null);
-    Navigator.pop(context, PickupScheduleSubmission(
-      scheduledAt: _rfc3339Wib(schedule),
-      instructions: text.isEmpty ? null : text,
+    setState(() { _scheduleError = null; _submitting = true; });
+    try {
+      final pickup = await (widget.pickupService ?? PickupService()).schedule(
+        reservationId: widget.reservationId,
+        scheduledAt: DateTime.parse(_rfc3339Wib(schedule)),
+        instructions: text.isEmpty ? null : text,
+      );
+      if (mounted) Navigator.pop<Pickup>(context, pickup);
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _scheduleError = error.displayMessage);
+    } on FormatException catch (error) {
+      if (mounted) setState(() => _scheduleError = error.message);
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Future<void> _cancelReservation() async {
+    final confirmed = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
+      title: const Text('Batalkan reservasi?'),
+      content: const Text('Kesepakatan reservasi ini akan dibatalkan.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Batal')),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: const Text('Ya, batalkan'),
+        ),
+      ],
     ));
+    if (confirmed != true || !mounted) return;
+    setState(() { _scheduleError = null; _cancelling = true; });
+    try {
+      await (widget.reservationService ?? ReservationService(ApiClient())).cancel(
+        id: widget.reservationId,
+        reason: 'Dibatalkan oleh peserta melalui halaman penjadwalan pickup.',
+      );
+      if (mounted) Navigator.pop<Pickup>(context);
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _scheduleError = error.displayMessage);
+    } on FormatException catch (error) {
+      if (mounted) setState(() => _scheduleError = error.message);
+    } finally {
+      if (mounted) setState(() => _cancelling = false);
+    }
   }
 
   @override
@@ -154,6 +192,10 @@ class _SchedulePickupPageState extends State<SchedulePickupPage> {
         if (isProvider && reservationAccepted && !widget.pickupExists && !canPickDate)
           _accessNotice(context, 'Batas resource sudah lewat',
             'Jadwal pickup tidak dapat dibuat setelah batas resource.'),
+        if (_scheduleError != null && !canSchedule) ...[
+          const SizedBox(height: AppSpacing.small),
+          Text(_scheduleError!, style: TextStyle(color: colors.error)),
+        ],
         if (canSchedule) Card(child: Padding(
           padding: const EdgeInsets.all(AppSpacing.large),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -214,10 +256,22 @@ class _SchedulePickupPageState extends State<SchedulePickupPage> {
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant)),
             const SizedBox(height: AppSpacing.large),
             SizedBox(width: double.infinity, child: FilledButton(
-              onPressed: _submit, child: const Text('Simpan jadwal'),
+              onPressed: _submitting || _cancelling ? null : _submit,
+              child: _submitting
+                  ? const CircularProgressIndicator()
+                  : const Text('Simpan jadwal'),
             )),
           ]),
         )),
+        if (isProvider && reservationAccepted && !widget.pickupExists) ...[
+          const SizedBox(height: AppSpacing.medium),
+          Center(child: TextButton(
+            onPressed: _submitting || _cancelling ? null : _cancelReservation,
+            child: _cancelling
+                ? const Text('Membatalkan…')
+                : const Text('Batalkan reservasi'),
+          )),
+        ],
       ]),
     );
   }

@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../api/api_client.dart';
+import '../../api/api_exception.dart';
 import '../../models/pickup.dart';
 import '../../models/reservation.dart';
+import '../../models/user_ref.dart';
+import '../../services/pickup_service.dart';
+import '../../services/reservation_service.dart';
 import '../../theme/app_spacing.dart';
 import '../../widgets/status_badge.dart';
 import 'edit_pickup_instructions_page.dart';
@@ -9,34 +14,117 @@ import 'pickup_formatters.dart';
 import 'pickup_role.dart';
 import '../reservations/reservation_detail_page.dart';
 
-class PickupDetailPage extends StatelessWidget {
+class PickupDetailPage extends StatefulWidget {
   const PickupDetailPage({
     super.key,
     required this.pickup,
-    required this.role,
-    this.reservation,
-    this.canEditInstructions = false,
-    this.onConfirmReceipt,
-    this.onMarkNoShow,
-    this.onCancelReservation,
-    this.onSaveInstructions,
+    this.pickupService,
+    this.reservationService,
     this.onContactCounterparty,
     this.onOpenLocation,
     this.onViewReservation,
   });
 
   final Pickup pickup;
-  final PickupRole? role;
-  final Reservation? reservation;
-  /// Caller derives this from the associated accepted reservation/deadline.
-  final bool canEditInstructions;
-  final Future<void> Function(Pickup pickup)? onConfirmReceipt;
-  final Future<void> Function(Pickup pickup, String reason)? onMarkNoShow;
-  final Future<void> Function(Pickup pickup)? onCancelReservation;
-  final Future<void> Function(Pickup pickup, String instructions)? onSaveInstructions;
+  final PickupService? pickupService;
+  final ReservationService? reservationService;
   final VoidCallback? onContactCounterparty;
   final VoidCallback? onOpenLocation;
   final VoidCallback? onViewReservation;
+
+  @override
+  State<PickupDetailPage> createState() => _PickupDetailPageState();
+}
+
+class _PickupDetailPageState extends State<PickupDetailPage> {
+  late final ApiClient _client = ApiClient();
+  late final PickupService _pickupService =
+      widget.pickupService ?? PickupService(_client);
+  late final ReservationService _reservationService =
+      widget.reservationService ?? ReservationService(_client);
+
+  late Pickup pickup = widget.pickup;
+  Reservation? reservation;
+  UserRef? _viewer;
+  bool _loading = true;
+  bool _busy = false;
+  Object? _loadError;
+  String? _actionError;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  PickupRole? get role {
+    final userId = _viewer?.id;
+    if (userId == null || reservation == null) return null;
+    if (userId == reservation!.provider.id) return PickupRole.provider;
+    if (userId == reservation!.receiver.id) return PickupRole.receiver;
+    return null;
+  }
+
+  bool get canEditInstructions {
+    final deadline = DateTime.tryParse(
+      reservation?.acceptedSnapshot?.resourceDeadline ?? '',
+    );
+    return role == PickupRole.provider &&
+        reservation?.status == ReservationStatus.accepted &&
+        pickup.status == PickupStatus.scheduled &&
+        deadline != null && DateTime.now().isBefore(deadline);
+  }
+
+  Future<void> _load() async {
+    setState(() { _loading = true; _loadError = null; });
+    try {
+      final pickupId = widget.pickup.id;
+      if (pickupId == null) throw const FormatException('ID pickup tidak tersedia.');
+      final loadedPickup = await _pickupService.detail(pickupId);
+      final loadedReservation = await _reservationService.detail(loadedPickup.reservationId);
+      final viewer = await _reservationService.currentViewer();
+      if (!mounted) return;
+      setState(() {
+        pickup = loadedPickup;
+        reservation = loadedReservation;
+        _viewer = viewer;
+      });
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _loadError = error);
+    } on FormatException catch (error) {
+      if (mounted) setState(() => _loadError = error);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _refreshAfterAction(Pickup updated) async {
+    if (mounted) setState(() => pickup = updated);
+    final refreshedPickup = updated.id == null
+        ? updated
+        : await _pickupService.detail(updated.id!);
+    final refreshedReservation = await _reservationService.detail(updated.reservationId);
+    if (!mounted) return;
+    setState(() {
+      pickup = refreshedPickup;
+      reservation = refreshedReservation;
+      _actionError = null;
+    });
+  }
+
+  Future<void> _performAction(Future<Pickup> Function() action) async {
+    setState(() { _busy = true; _actionError = null; });
+    try {
+      final updated = await action();
+      await _refreshAfterAction(updated);
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _actionError = error.displayMessage);
+    } on FormatException catch (error) {
+      if (mounted) setState(() => _actionError = error.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -47,9 +135,36 @@ class PickupDetailPage extends StatelessWidget {
     final location = pickupLocationLabel(pickup.location);
     final terms = reservation?.acceptedSnapshot;
     final deadline = DateTime.tryParse(terms?.resourceDeadline ?? '');
-    final canConfirmReceipt = isReceiver && isScheduled &&
-        reservation?.status == ReservationStatus.accepted &&
-        deadline != null && DateTime.now().isBefore(deadline);
+    final beforeDeadline = deadline != null && DateTime.now().isBefore(deadline);
+    final eligibleReservation = reservation?.status == ReservationStatus.accepted;
+    final canConfirmReceipt = isReceiver && eligibleReservation && isScheduled &&
+        beforeDeadline;
+    final canMarkNoShow = isProvider && eligibleReservation && isScheduled &&
+        DateTime.now().isAfter(pickup.scheduledAt) && beforeDeadline;
+    final canCancel = role != null && eligibleReservation && isScheduled && beforeDeadline;
+
+    if (_loading) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Detail pickup')),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_loadError != null) {
+      final message = _loadError is ApiException
+          ? (_loadError as ApiException).displayMessage
+          : (_loadError as FormatException).message;
+      return Scaffold(
+        appBar: AppBar(title: const Text('Detail pickup')),
+        body: Center(child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.pageInset),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: AppSpacing.medium),
+            FilledButton(onPressed: _load, child: const Text('Coba lagi')),
+          ]),
+        )),
+      );
+    }
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -72,6 +187,11 @@ class PickupDetailPage extends StatelessWidget {
           label: pickupStatusLabel(pickup.status), tone: _tone,
         )),
         const SizedBox(height: AppSpacing.extraLarge),
+        if (_actionError != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.medium),
+            child: Text(_actionError!, style: TextStyle(color: colors.error)),
+          ),
         if (reservation != null) ...[
           _resourceSummary(context, reservation!, terms),
           const SizedBox(height: AppSpacing.large),
@@ -97,17 +217,17 @@ class PickupDetailPage extends StatelessWidget {
             if (pickup.status == PickupStatus.cancelled)
               _notice(context, 'Pickup dibatalkan', 'Pickup berstatus dibatalkan.'),
             if (canConfirmReceipt)
-              _primaryAction(context, 'Konfirmasi penerimaan', () => _confirmReceipt(context)),
-            if (isScheduled && isProvider && DateTime.now().isAfter(pickup.scheduledAt))
-              _dangerAction(context, 'Tandai tidak hadir', () => _markNoShow(context)),
+              _primaryAction(context, 'Konfirmasi penerimaan', () => _confirmReceipt(context), disabled: _busy),
+            if (canMarkNoShow)
+              _dangerAction(context, 'Tandai tidak hadir', () => _markNoShow(context), disabled: _busy),
             if (isScheduled && isProvider && canEditInstructions) ...[
               const SizedBox(height: AppSpacing.small),
-              _secondaryAction(context, 'Edit instruksi pickup', () => _editInstructions(context)),
+              _secondaryAction(context, 'Edit instruksi pickup', () => _editInstructions(context), disabled: _busy),
             ],
-            if (isScheduled && role != null && onCancelReservation != null) ...[
+            if (canCancel) ...[
               const SizedBox(height: AppSpacing.medium),
               Center(child: TextButton(
-                onPressed: () => _cancelReservation(context),
+                onPressed: _busy ? null : () => _cancelReservation(context),
                 child: const Text('Batalkan reservasi'),
               )),
             ],
@@ -116,13 +236,13 @@ class PickupDetailPage extends StatelessWidget {
                   reservation!.contact?.whatsappNumber?.isNotEmpty == true) ...[
                 const SizedBox(height: AppSpacing.medium),
                 _secondaryAction(context, 'Hubungi ${isReceiver ? 'provider' : 'receiver'}',
-                  onContactCounterparty),
+                  widget.onContactCounterparty),
               ],
               const SizedBox(height: AppSpacing.medium),
-              _secondaryAction(context, 'Buka lokasi', onOpenLocation),
+              _secondaryAction(context, 'Buka lokasi', widget.onOpenLocation, disabled: _busy),
               const SizedBox(height: AppSpacing.medium),
               _secondaryAction(context, 'Lihat reservasi',
-                () => _viewReservation(context)),
+                () => _viewReservation(context), disabled: _busy),
             ],
             if (canConfirmReceipt && terms != null) ...[
               const SizedBox(height: AppSpacing.small),
@@ -254,17 +374,20 @@ class PickupDetailPage extends StatelessWidget {
     ]),
   );
 
-  Widget _primaryAction(BuildContext context, String label, VoidCallback action) =>
-      SizedBox(width: double.infinity, child: FilledButton(onPressed: action, child: Text(label)));
+  Widget _primaryAction(BuildContext context, String label, VoidCallback action,
+      {bool disabled = false}) => SizedBox(width: double.infinity,
+    child: FilledButton(onPressed: disabled ? null : action, child: Text(label)));
 
-  Widget _dangerAction(BuildContext context, String label, VoidCallback action) =>
+  Widget _dangerAction(BuildContext context, String label, VoidCallback action,
+      {bool disabled = false}) =>
       SizedBox(width: double.infinity, child: FilledButton(
         style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
-        onPressed: action, child: Text(label),
+        onPressed: disabled ? null : action, child: Text(label),
       ));
 
-  Widget _secondaryAction(BuildContext context, String label, VoidCallback? action) =>
-      SizedBox(width: double.infinity, child: OutlinedButton(onPressed: action, child: Text(label)));
+  Widget _secondaryAction(BuildContext context, String label, VoidCallback? action,
+      {bool disabled = false}) => SizedBox(width: double.infinity,
+        child: OutlinedButton(onPressed: disabled ? null : action, child: Text(label)));
 
   Future<void> _confirmReceipt(BuildContext context) async {
     final terms = reservation?.acceptedSnapshot;
@@ -278,8 +401,7 @@ class PickupDetailPage extends StatelessWidget {
       confirmLabel: 'Ya, saya sudah menerima',
     );
     if (confirmed != true || !context.mounted) return;
-    await _runAction(context, onConfirmReceipt == null
-        ? null : () => onConfirmReceipt!(pickup));
+    await _performAction(() => _pickupService.complete(pickup.id!));
   }
 
   Future<void> _markNoShow(BuildContext context) async {
@@ -316,8 +438,7 @@ class PickupDetailPage extends StatelessWidget {
       ));
     });
     if (reason == null || !context.mounted) return;
-    await _runAction(context, onMarkNoShow == null
-        ? null : () => onMarkNoShow!(pickup, reason));
+    await _performAction(() => _pickupService.noShow(id: pickup.id!, reason: reason));
   }
 
   Future<void> _cancelReservation(BuildContext context) async {
@@ -329,7 +450,27 @@ class PickupDetailPage extends StatelessWidget {
       destructive: true,
     );
     if (confirmed == true && context.mounted) {
-      await _runAction(context, () => onCancelReservation!(pickup));
+      setState(() { _busy = true; _actionError = null; });
+      try {
+        await _reservationService.cancel(
+          id: pickup.reservationId,
+          reason: 'Dibatalkan oleh peserta melalui halaman detail pickup.',
+        );
+        final refreshedPickup = await _pickupService.detail(pickup.id!);
+        final refreshedReservation = await _reservationService.detail(pickup.reservationId);
+        if (mounted) {
+          setState(() {
+            pickup = refreshedPickup;
+            reservation = refreshedReservation;
+          });
+        }
+      } on ApiException catch (error) {
+        if (mounted) setState(() => _actionError = error.displayMessage);
+      } on FormatException catch (error) {
+        if (mounted) setState(() => _actionError = error.message);
+      } finally {
+        if (mounted) setState(() => _busy = false);
+      }
     }
   }
 
@@ -352,16 +493,6 @@ class PickupDetailPage extends StatelessWidget {
     ],
   ));
 
-  Future<void> _runAction(BuildContext context, Future<void> Function()? action) async {
-    if (action == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Aksi ini belum terhubung ke API.')),
-      );
-      return;
-    }
-    await action();
-  }
-
   Future<void> _editInstructions(BuildContext context) async {
     final instructions = await Navigator.push<String>(context,
       MaterialPageRoute(builder: (_) => EditPickupInstructionsPage(
@@ -370,17 +501,21 @@ class PickupDetailPage extends StatelessWidget {
       )),
     );
     if (instructions == null || !context.mounted) return;
-    await _runAction(context, onSaveInstructions == null
-        ? null : () => onSaveInstructions!(pickup, instructions));
+    await _performAction(() => _pickupService.updateInstructions(
+      id: pickup.id!, instructions: instructions.isEmpty ? null : instructions,
+    ));
   }
 
   void _viewReservation(BuildContext context) {
-    if (onViewReservation != null) {
-      onViewReservation!();
+    if (widget.onViewReservation != null) {
+      widget.onViewReservation!();
       return;
     }
     Navigator.push<void>(context, MaterialPageRoute(
-      builder: (_) => ReservationDetailPage(id: pickup.reservationId),
+      builder: (_) => ReservationDetailPage(
+        id: pickup.reservationId,
+        service: _reservationService,
+      ),
     ));
   }
 }
