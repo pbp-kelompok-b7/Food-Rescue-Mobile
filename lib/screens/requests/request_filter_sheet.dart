@@ -66,7 +66,6 @@ class _RequestFilterSheetState extends State<RequestFilterSheet> {
                 );
               }
               final options = snapshot.requireData;
-              const packaged = 'PACKAGED_FOOD_SURPLUS';
               return Column(
                 children: [
                   _field(
@@ -86,18 +85,11 @@ class _RequestFilterSheetState extends State<RequestFilterSheet> {
                   ),
                   _field('Kategori', _category, [
                     (code: '', label: 'Semua kategori'),
-                    for (final item in options.categories)
-                      if (_resourceType.isEmpty ||
-                          item.resourceType == _resourceType)
-                        (code: item.code, label: item.label),
+                    ...options.categoriesFor(_resourceType),
                   ], (value) => setState(() => _category = value)),
                   _field('Peruntukan', _intendedUse, [
                     (code: '', label: 'Semua peruntukan'),
-                    for (final item in options.intendedUses)
-                      if (_resourceType.isEmpty ||
-                          (_resourceType == packaged) ==
-                              (item.code == 'HUMAN_CONSUMPTION'))
-                        item,
+                    ...options.intendedUsesFor(_resourceType),
                   ], (value) => setState(() => _intendedUse = value)),
                 ],
               );

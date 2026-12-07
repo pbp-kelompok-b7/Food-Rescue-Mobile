@@ -56,17 +56,34 @@ typedef RequestCategoryOption = ({
   String label,
   String resourceType,
 });
+typedef RequestUnitOption = ({String code, String label, int decimals});
 
 class RequestFilterOptions {
   const RequestFilterOptions({
     required this.resourceTypes,
     required this.categories,
     required this.intendedUses,
+    required this.units,
   });
 
   final List<RequestFilterOption> resourceTypes;
   final List<RequestCategoryOption> categories;
   final List<RequestFilterOption> intendedUses;
+  final List<RequestUnitOption> units;
+
+  List<RequestFilterOption> categoriesFor(String resourceType) => [
+    for (final item in categories)
+      if (resourceType.isEmpty || item.resourceType == resourceType)
+        (code: item.code, label: item.label),
+  ];
+
+  List<RequestFilterOption> intendedUsesFor(String resourceType) => [
+    for (final item in intendedUses)
+      if (resourceType.isEmpty ||
+          (resourceType == 'PACKAGED_FOOD_SURPLUS') ==
+              (item.code == 'HUMAN_CONSUMPTION'))
+        item,
+  ];
 
   factory RequestFilterOptions.fromJson(Map<String, dynamic> json) {
     final resourceTypes = (json['resource_types'] as List)
@@ -75,6 +92,7 @@ class RequestFilterOptions {
         .cast<Map<String, dynamic>>();
     final intendedUses = (json['suitabilities'] as List)
         .cast<Map<String, dynamic>>();
+    final units = (json['units'] as List).cast<Map<String, dynamic>>();
     return RequestFilterOptions(
       resourceTypes: [
         for (final item in resourceTypes)
@@ -91,6 +109,14 @@ class RequestFilterOptions {
       intendedUses: [
         for (final item in intendedUses)
           (code: item['code'] as String, label: item['label'] as String),
+      ],
+      units: [
+        for (final item in units)
+          (
+            code: item['code'] as String,
+            label: item['label'] as String,
+            decimals: item['max_decimal_places'] as int,
+          ),
       ],
     );
   }

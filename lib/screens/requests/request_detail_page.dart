@@ -15,11 +15,13 @@ class RequestDetailPage extends StatefulWidget {
     required this.requestId,
     required this.service,
     required this.reservationService,
+    this.owned = false,
   });
 
   final int requestId;
   final RequestService service;
   final ReservationService reservationService;
+  final bool owned;
 
   @override
   State<RequestDetailPage> createState() => _RequestDetailPageState();
@@ -95,7 +97,10 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
             }
 
             final request = snapshot.requireData;
-            return _RequestDetails(request: request, onOffer: _openOffer);
+            return _RequestDetails(
+              request: request,
+              onOffer: widget.owned ? null : _openOffer,
+            );
           },
         ),
       ),
@@ -107,22 +112,12 @@ class _RequestDetails extends StatelessWidget {
   const _RequestDetails({required this.request, required this.onOffer});
 
   final ResourceRequest request;
-  final VoidCallback onOffer;
+  final VoidCallback? onOffer;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final open = !request.isArchived && request.status == 'OPEN';
-    final status = request.isArchived
-        ? 'Diarsipkan'
-        : switch (request.status) {
-            'OPEN' => 'Terbuka',
-            'ALLOCATED' => 'Dialokasikan',
-            'FULFILLED' => 'Terpenuhi',
-            'CLOSED' => 'Ditutup',
-            'EXPIRED' => 'Kedaluwarsa',
-            _ => request.status,
-          };
     final intendedUse = switch (request.intendedUse) {
       'HUMAN_CONSUMPTION' => 'Konsumsi manusia',
       'COMPOSTING' => 'Kompos',
@@ -149,7 +144,7 @@ class _RequestDetails extends StatelessWidget {
         Align(
           alignment: Alignment.centerLeft,
           child: StatusBadge(
-            label: status,
+            label: requestStatusLabel(request),
             tone: open ? StatusBadgeTone.success : StatusBadgeTone.neutral,
           ),
         ),
@@ -183,9 +178,9 @@ class _RequestDetails extends StatelessWidget {
           subtitle: Text(budget),
         ),
         const SizedBox(height: AppSpacing.large),
-        if (open)
+        if (open && onOffer != null)
           FilledButton(onPressed: onOffer, child: const Text('Tawarkan'))
-        else
+        else if (!open)
           const Text('Permintaan ini sudah berhenti menerima penawaran.'),
       ],
     );

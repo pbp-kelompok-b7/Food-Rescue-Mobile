@@ -7,15 +7,23 @@ import '../models/resource_request.dart';
 import '../services/request_service.dart';
 import '../services/reservation_service.dart';
 import '../theme/app_spacing.dart';
+import '../widgets/status_badge.dart';
 import 'requests/request_detail_page.dart';
 import 'requests/request_display.dart';
 import 'requests/request_filter_sheet.dart';
+import 'requests/request_form_page.dart';
 
 class RequestBoardPage extends StatefulWidget {
-  const RequestBoardPage({super.key, this.service, this.reservationService});
+  const RequestBoardPage({
+    super.key,
+    this.service,
+    this.reservationService,
+    this.mine = false,
+  });
 
   final RequestService? service;
   final ReservationService? reservationService;
+  final bool mine;
 
   @override
   State<RequestBoardPage> createState() => _RequestBoardPageState();
@@ -43,7 +51,7 @@ class _RequestBoardPageState extends State<RequestBoardPage> {
   @override
   void initState() {
     super.initState();
-    _requests = _service.listPublic();
+    _requests = _load(1);
   }
 
   @override
@@ -54,14 +62,14 @@ class _RequestBoardPageState extends State<RequestBoardPage> {
     super.dispose();
   }
 
+  Future<RequestPage> _load(int page) {
+    final list = widget.mine ? _service.listMine : _service.listPublic;
+    return list(page: page, search: _query, area: _area, filters: _filters);
+  }
+
   void _reload({int? page}) {
     final nextPage = page ?? _page;
-    final requests = _service.listPublic(
-      page: nextPage,
-      search: _query,
-      area: _area,
-      filters: _filters,
-    );
+    final requests = _load(nextPage);
     if (_scrollController.hasClients) _scrollController.jumpTo(0);
     setState(() {
       _page = nextPage;
@@ -107,9 +115,39 @@ class _RequestBoardPageState extends State<RequestBoardPage> {
           requestId: request.id,
           service: _service,
           reservationService: _reservationService,
+          owned: widget.mine,
         ),
       ),
     );
+  }
+
+  Future<void> _openMine() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('Request Saya')),
+          body: SafeArea(
+            child: RequestBoardPage(
+              service: _service,
+              reservationService: _reservationService,
+              mine: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    if (mounted) _reload();
+  }
+
+  Future<void> _openCreate() async {
+    final created = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => RequestFormPage(service: _service)),
+    );
+    if (!mounted || created != true) return;
+    _reset();
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Request berhasil dibuat.')));
   }
 
   @override
@@ -120,13 +158,50 @@ class _RequestBoardPageState extends State<RequestBoardPage> {
       builder: (context, snapshot) {
         final data = snapshot.data;
         final error = snapshot.error;
+        final needsSignIn =
+            widget.mine && error is ApiException && error.isUnauthenticated;
+        if (needsSignIn && snapshot.connectionState == ConnectionState.done) {
+          return ListView(
+            padding: const EdgeInsets.all(AppSpacing.pageInset),
+            children: [
+              const Text('Masuk untuk melihat dan membuat request milikmu.'),
+              const SizedBox(height: AppSpacing.medium),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton(
+                  onPressed: () => _reload(page: 1),
+                  child: const Text('Muat ulang'),
+                ),
+              ),
+            ],
+          );
+        }
         final pageNotFound =
             error is ApiException && error.codes.contains('page_not_found');
         return ListView(
           controller: _scrollController,
           padding: const EdgeInsets.all(AppSpacing.pageInset),
           children: [
-            Text('Request Board', style: theme.textTheme.headlineSmall),
+            if (!widget.mine)
+              Text('Request Board', style: theme.textTheme.headlineSmall),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: widget.mine
+                  ? FilledButton.icon(
+                      onPressed:
+                          snapshot.connectionState == ConnectionState.done &&
+                              data != null
+                          ? _openCreate
+                          : null,
+                      icon: const Icon(Icons.add),
+                      label: const Text('Buat Request'),
+                    )
+                  : OutlinedButton.icon(
+                      onPressed: _openMine,
+                      icon: const Icon(Icons.assignment_ind_outlined),
+                      label: const Text('Request Saya'),
+                    ),
+            ),
             const SizedBox(height: AppSpacing.large),
             Form(
               key: _searchForm,
@@ -206,6 +281,8 @@ class _RequestBoardPageState extends State<RequestBoardPage> {
               Text(
                 _hasSearch
                     ? 'Tidak ada permintaan yang sesuai.'
+                    : widget.mine
+                    ? 'Kamu belum punya request.'
                     : 'Belum ada permintaan aktif.',
               ),
               Align(
@@ -222,6 +299,7 @@ class _RequestBoardPageState extends State<RequestBoardPage> {
                 _RequestCard(
                   key: ValueKey(request.id),
                   request: request,
+                  showStatus: widget.mine,
                   onTap: () => _openDetail(request),
                 ),
               if (data.previous != null || data.next != null)
@@ -258,10 +336,16 @@ class _RequestBoardPageState extends State<RequestBoardPage> {
 }
 
 class _RequestCard extends StatelessWidget {
-  const _RequestCard({super.key, required this.request, required this.onTap});
+  const _RequestCard({
+    super.key,
+    required this.request,
+    required this.onTap,
+    required this.showStatus,
+  });
 
   final ResourceRequest request;
   final VoidCallback onTap;
+  final bool showStatus;
 
   @override
   Widget build(BuildContext context) {
@@ -295,6 +379,15 @@ class _RequestCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: AppSpacing.small),
+                if (showStatus) ...[
+                  StatusBadge(
+                    label: requestStatusLabel(request),
+                    tone: !request.isArchived && request.status == 'OPEN'
+                        ? StatusBadgeTone.success
+                        : StatusBadgeTone.neutral,
+                  ),
+                  const SizedBox(height: AppSpacing.small),
+                ],
                 Text('Dibutuhkan: $quantity'),
                 Text('Lokasi: ${request.area}'),
                 Text(

@@ -231,6 +231,9 @@ void main() {
       'suitabilities': [
         {'code': 'COMPOSTING', 'label': 'Kompos'},
       ],
+      'units': [
+        {'code': 'kg', 'label': 'Kilogram', 'max_decimal_places': 3},
+      ],
     });
     await tester.pumpAndSettle();
 
