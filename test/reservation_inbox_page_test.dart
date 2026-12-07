@@ -5,7 +5,8 @@ import 'package:food_rescue_mobile/models/reservation.dart';
 import 'package:food_rescue_mobile/models/user_ref.dart';
 import 'package:food_rescue_mobile/screens/reservations/reservation_inbox_page.dart';
 import 'package:food_rescue_mobile/services/reservation_service.dart';
-import 'package:material_ui/material_ui.dart';
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
 
 class _FakeReservationService extends ReservationService {
   _FakeReservationService() : super(ApiClient());
