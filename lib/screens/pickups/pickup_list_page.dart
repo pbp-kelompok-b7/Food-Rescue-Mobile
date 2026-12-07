@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/pickup.dart';
+import '../../models/reservation.dart';
 import '../../theme/app_spacing.dart';
 import '../../widgets/status_badge.dart';
 import 'pickup_detail_page.dart';
@@ -11,11 +12,15 @@ class PickupListPage extends StatefulWidget {
   const PickupListPage({
     super.key,
     this.pickups = const [],
+    this.reservationsById = const {},
     this.onRoleFilterChanged,
   });
 
   /// Pass results from GET /api/v1/pickups/ when the API layer is connected.
   final List<Pickup> pickups;
+
+  /// Reservation detail payloads keyed by reservation ID, when already loaded.
+  final Map<int, Reservation> reservationsById;
   final ValueChanged<PickupRole?>? onRoleFilterChanged;
 
   @override
@@ -196,8 +201,12 @@ class _PickupListPageState extends State<PickupListPage> {
                 onPressed: () => Navigator.push<void>(
                   context,
                   MaterialPageRoute(
-                    builder: (_) =>
-                        PickupDetailPage(pickup: pickup, role: _role),
+                    builder: (_) => PickupDetailPage(
+                      pickup: pickup,
+                      role: _role,
+                      reservation:
+                          widget.reservationsById[pickup.reservationId],
+                    ),
                   ),
                 ),
                 child: const Text('Lihat detail pickup'),
