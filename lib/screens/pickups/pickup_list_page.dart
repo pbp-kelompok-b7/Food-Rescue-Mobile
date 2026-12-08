@@ -4,7 +4,6 @@ import '../../api/api_client.dart';
 import '../../api/api_exception.dart';
 import '../../models/pickup.dart';
 import '../../models/reservation.dart';
-import '../../models/user_ref.dart';
 import '../../services/pickup_service.dart';
 import '../../services/reservation_service.dart';
 import '../../theme/app_spacing.dart';
@@ -13,7 +12,6 @@ import '../../widgets/status_badge.dart';
 import 'pickup_detail_page.dart';
 import 'pickup_formatters.dart';
 import 'pickup_role.dart';
-import 'schedule_pickup_page.dart';
 
 class PickupListPage extends StatefulWidget {
   const PickupListPage({
@@ -38,7 +36,7 @@ class _PickupListPageState extends State<PickupListPage> {
 
   PickupPageData? _pickupPage;
   List<Reservation> _reservationsToSchedule = const [];
-  UserRef? _viewer;
+  bool _hasSession = false;
   Object? _loadError;
   String? _scheduleLoadError;
   bool _loading = true;
@@ -68,45 +66,38 @@ class _PickupListPageState extends State<PickupListPage> {
       if (!mounted) return;
       setState(() => _pickupPage = page);
 
-      if (_role != PickupRole.receiver) {
-        setState(() => _loadingSchedules = true);
-        try {
-          final viewer = await _reservationService.currentViewer();
+      setState(() => _loadingSchedules = true);
+      try {
+        final viewer = await _reservationService.currentViewer();
+        if (!mounted) return;
+        _hasSession = viewer != null;
+        if (viewer != null && _role != PickupRole.receiver) {
+          final accepted = await _reservationService.list(
+            role: 'provider',
+            status: 'ACCEPTED',
+            pageSize: 100,
+          );
           if (!mounted) return;
-          _viewer = viewer;
-          if (viewer != null) {
-            final accepted = await _reservationService.list(
-              role: 'provider',
-              status: 'ACCEPTED',
-              pageSize: 100,
-            );
-            if (!mounted) return;
-            setState(() => _reservationsToSchedule = accepted.results
-                .where((reservation) => reservation.pickup == null)
-                .toList(growable: false));
-          } else {
-            setState(() => _reservationsToSchedule = const []);
-          }
-        } on ApiException catch (error) {
-          if (mounted) {
-            setState(() {
-              if (error.isUnauthenticated) {
-                _loadError = error;
-              } else {
-                _scheduleLoadError = error.displayMessage;
-              }
-            });
-          }
-        } on FormatException catch (error) {
-          if (mounted) setState(() => _scheduleLoadError = error.message);
-        } finally {
-          if (mounted) setState(() => _loadingSchedules = false);
+          setState(() => _reservationsToSchedule = accepted.results
+              .where((reservation) => reservation.pickup == null)
+              .toList(growable: false));
+        } else {
+          setState(() => _reservationsToSchedule = const []);
         }
-      } else {
-        setState(() {
-          _reservationsToSchedule = const [];
-          _loadingSchedules = false;
-        });
+      } on ApiException catch (error) {
+        if (mounted) {
+          setState(() {
+            if (error.isUnauthenticated) {
+              _loadError = error;
+            } else {
+              _scheduleLoadError = error.displayMessage;
+            }
+          });
+        }
+      } on FormatException catch (error) {
+        if (mounted) setState(() => _scheduleLoadError = error.message);
+      } finally {
+        if (mounted) setState(() => _loadingSchedules = false);
       }
     } on ApiException catch (error) {
       if (mounted) setState(() => _loadError = error);
@@ -117,35 +108,17 @@ class _PickupListPageState extends State<PickupListPage> {
     }
   }
 
-  Future<void> _openSchedule(Reservation reservation) async {
-    final snapshot = reservation.acceptedSnapshot;
-    final deadline = DateTime.tryParse(snapshot?.resourceDeadline ?? '');
-    final viewer = _viewer;
-    if (snapshot == null || deadline == null || viewer == null) return;
-
-    await Navigator.push<Pickup>(context, MaterialPageRoute(
-      builder: (_) => SchedulePickupPage(
-        reservationId: reservation.id,
-        currentUserId: viewer.id,
-        providerId: reservation.provider.id,
-        receiverId: reservation.receiver.id,
-        reservationStatus: reservation.status,
-        pickupExists: reservation.pickup != null,
-        contactsReady: reservation.contact?.whatsappNumber?.isNotEmpty == true ||
-            reservation.contact?.whatsappUrl?.isNotEmpty == true,
-        resourceDeadline: deadline,
-        location: snapshot.location ?? const {},
-        pickupService: _pickupService,
-        reservationService: _reservationService,
-      ),
-    ));
-    if (mounted) _load();
-  }
-
   @override
   Widget build(BuildContext context) {
     final pickups = _pickupPage?.results ?? const <Pickup>[];
     final colors = Theme.of(context).colorScheme;
+    final canShowEmptyState = !_loading &&
+        !_loadingSchedules &&
+        _loadError == null &&
+        _scheduleLoadError == null &&
+        pickups.isEmpty &&
+        _reservationsToSchedule.isEmpty &&
+        _hasSession;
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -161,11 +134,7 @@ class _PickupListPageState extends State<PickupListPage> {
         Text(
           'PICKUP / FULFILLMENT',
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            fontFamily: 'Silkscreen',
             color: colors.primary,
-            fontWeight: FontWeight.w400,
-            fontVariations: const [FontVariation.weight(400)],
-            letterSpacing: 2.16,
           ),
         ),
         const SizedBox(height: AppSpacing.small),
@@ -258,9 +227,9 @@ class _PickupListPageState extends State<PickupListPage> {
                 : (_loadError as FormatException).message,
             onRetry: _load,
           )
-        else if (pickups.isEmpty)
+        else if (canShowEmptyState)
           _emptyState(context)
-        else
+        else if (pickups.isNotEmpty)
           ...pickups.map(
             (pickup) => Padding(
               padding: const EdgeInsets.only(bottom: AppSpacing.large),
@@ -285,39 +254,6 @@ class _PickupListPageState extends State<PickupListPage> {
             ),
           ]),
         ],
-        if (_role != PickupRole.receiver) ...[
-          const SizedBox(height: AppSpacing.extraLarge),
-          Text('Reservasi siap dijadwalkan', style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: AppSpacing.medium),
-          if (_loadingSchedules)
-            const Center(child: CircularProgressIndicator())
-          else if (_scheduleLoadError != null)
-            MessageView(
-              icon: Icons.cloud_off_outlined,
-              message: _scheduleLoadError!,
-              onRetry: _load,
-            )
-          else if (_reservationsToSchedule.isEmpty)
-            Text('Tidak ada reservasi provider yang menunggu jadwal pickup.',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant))
-          else
-            ..._reservationsToSchedule.map((reservation) => Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.medium),
-              child: _scheduleCard(context, reservation),
-            )),
-        ],
-        const SizedBox(height: 44),
-        Text(
-          'Pembayaran dan koordinasi dilakukan langsung antara peserta.',
-          style: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: colors.onSurfaceVariant),
-        ),
-        const SizedBox(height: AppSpacing.small),
-        Text(
-          '© ${DateTime.now().year} Food Rescue',
-          style: Theme.of(context).textTheme.labelSmall
-              ?.copyWith(color: colors.onSurfaceVariant),
-        ),
         ],
       ),
     );
@@ -392,57 +328,30 @@ class _PickupListPageState extends State<PickupListPage> {
     child: Padding(
       padding: const EdgeInsets.all(AppSpacing.extraLarge),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.event_busy_outlined, size: 34),
-          const SizedBox(height: AppSpacing.medium),
+          Icon(
+            Icons.inventory_2_outlined,
+            size: 40,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+          const SizedBox(height: AppSpacing.large),
           Text(
             'Belum ada pickup',
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-              fontSize: 20,
-              height: 1.4,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w600,
               fontVariations: const [FontVariation.weight(600)],
             ),
           ),
-          const SizedBox(height: AppSpacing.small),
+          const SizedBox(height: AppSpacing.medium),
           Text(
-            'Pickup yang terkait dengan akunmu akan muncul di sini.',
+            'Pickup yang sudah dijadwalkan akan muncul di sini.',
             style: Theme.of(context).textTheme.bodyLarge,
-            textAlign: TextAlign.center,
           ),
         ],
       ),
     ),
   );
-
-  Widget _scheduleCard(BuildContext context, Reservation reservation) {
-    final snapshot = reservation.acceptedSnapshot;
-    final colors = Theme.of(context).colorScheme;
-    final title = snapshot?.title ?? snapshot?.category ?? 'Resource reservasi';
-    final quantity = snapshot?.quantity == null
-        ? null
-        : '${snapshot!.quantity} ${snapshot.unit ?? ''}'.trim();
-    return Card(child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.large),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('RSV-${reservation.id.toString().padLeft(3, '0')}',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: colors.onSurfaceVariant)),
-        const SizedBox(height: AppSpacing.small),
-        Text(title, style: Theme.of(context).textTheme.titleLarge),
-        if (quantity != null) ...[
-          const SizedBox(height: AppSpacing.small),
-          Text(quantity, style: Theme.of(context).textTheme.bodyMedium),
-        ],
-        const SizedBox(height: AppSpacing.medium),
-        SizedBox(width: double.infinity, child: FilledButton(
-          onPressed: _viewer == null || snapshot?.resourceDeadline == null
-              ? null : () => _openSchedule(reservation),
-          child: const Text('Atur pickup'),
-        )),
-      ]),
-    ));
-  }
 
   Widget _fieldLabel(BuildContext context, String label) => Text(
     label,
