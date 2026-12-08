@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../api/api_exception.dart';
 import '../../services/request_service.dart';
 import '../../theme/app_spacing.dart';
+import 'request_display.dart';
 
 enum RequestAction { close, delete }
 
@@ -70,11 +71,28 @@ class _RequestActionDialogState extends State<RequestActionDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return PopScope(
       canPop: !_submitting && !_needsRefresh,
       child: AlertDialog(
         scrollable: true,
+        constraints: const BoxConstraints(
+          maxWidth: requestMobileWidth - 2 * AppSpacing.pageInset,
+        ),
+        insetPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.pageInset,
+          vertical: AppSpacing.extraLarge,
+        ),
+        backgroundColor: colors.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.dialog),
+        ),
+        titleTextStyle: theme.textTheme.titleLarge,
+        contentTextStyle: theme.textTheme.bodyLarge?.copyWith(
+          color: colors.onSurfaceVariant,
+        ),
         title: Text(
           _closing ? 'Tutup request?' : 'Hapus atau arsipkan request?',
         ),
@@ -99,6 +117,7 @@ class _RequestActionDialogState extends State<RequestActionDialog> {
                   maxLength: 1000,
                   decoration: const InputDecoration(
                     labelText: 'Alasan penutupan',
+                    counterText: '',
                   ),
                   validator: (value) {
                     final length = (value ?? '').trim().runes.length;
@@ -116,31 +135,47 @@ class _RequestActionDialogState extends State<RequestActionDialog> {
           ],
         ),
         actions: [
-          if (_needsRefresh)
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Muat ulang detail'),
-            )
-          else ...[
-            TextButton(
-              onPressed: _submitting ? null : () => Navigator.pop(context),
-              child: const Text('Batal'),
+          SizedBox(
+            width: double.infinity,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpacing.small,
+              children: [
+                if (_needsRefresh)
+                  OutlinedButton(
+                    style: requestSecondaryButton(colors),
+                    onPressed: () => Navigator.pop(context, false),
+                    child: const Text('Muat ulang detail'),
+                  )
+                else ...[
+                  OutlinedButton(
+                    style: requestSecondaryButton(colors),
+                    onPressed: _submitting
+                        ? null
+                        : () => Navigator.pop(context),
+                    child: const Text('Batal'),
+                  ),
+                  FilledButton(
+                    style: requestButtonSize.merge(
+                      FilledButton.styleFrom(
+                        backgroundColor: colors.error,
+                        foregroundColor: colors.onError,
+                      ),
+                    ),
+                    onPressed: _submitting ? null : _confirm,
+                    child: Text(
+                      _submitting
+                          ? 'Memproses…'
+                          : _closing
+                          ? 'Ya, tutup request'
+                          : 'Ya, hapus / arsipkan',
+                    ),
+                  ),
+                ],
+              ],
             ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: colors.error,
-                foregroundColor: colors.onError,
-              ),
-              onPressed: _submitting ? null : _confirm,
-              child: Text(
-                _submitting
-                    ? 'Memproses…'
-                    : _closing
-                    ? 'Ya, tutup request'
-                    : 'Ya, hapus / arsipkan',
-              ),
-            ),
-          ],
+          ),
         ],
       ),
     );

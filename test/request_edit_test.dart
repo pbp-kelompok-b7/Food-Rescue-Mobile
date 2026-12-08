@@ -89,7 +89,7 @@ void main() {
   testWidgets(
     'edits only changed fields and retains edits after a resource conflict',
     (tester) async {
-      tester.view.physicalSize = const Size(750, 1300);
+      tester.view.physicalSize = const Size(1280, 1550);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -111,28 +111,36 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await tapText('Makanan siap saji');
+      await tapText('Kebutuhan Makanan siap saji');
       await tapText('Edit Request');
-      expect(find.text('Kampus UI (Depok)'), findsOneWidget);
-      expect(find.text('02/01/2020, 10.00 WIB'), findsOneWidget);
+      final quantityRect = tester.getRect(
+        find.byKey(const ValueKey('request-quantity')),
+      );
+      final unitLabel = tester.getTopLeft(find.text('Satuan'));
+      expect(quantityRect.width, 302);
+      expect(unitLabel.dx, quantityRect.left);
+      expect(unitLabel.dy, greaterThan(quantityRect.bottom));
+      expect(find.widgetWithText(TextField, 'Kampus UI'), findsOneWidget);
+      expect(find.text('✓ Depok'), findsOneWidget);
+      expect(find.text('2 Januari 2020, 10.00 WIB'), findsOneWidget);
       expect(find.text('15000'), findsOneWidget);
       expect(find.text('5'), findsOneWidget);
 
-      await tapText('Simpan Perubahan');
+      await tapText('Simpan perubahan');
       expect(find.text('Belum ada perubahan untuk disimpan.'), findsOneWidget);
       expect(client.patches, isEmpty);
 
-      final quantity = find.widgetWithText(TextFormField, 'Jumlah kebutuhan');
+      final quantity = find.byKey(const ValueKey('request-quantity'));
       await tester.enterText(quantity, '7');
       final category = find.widgetWithText(
         DropdownButtonFormField<String>,
-        'Kategori',
+        'Makanan siap saji',
       );
       await tester.ensureVisible(category);
       await tester.tap(category);
       await tester.pumpAndSettle();
       await tapText('Roti dan kue');
-      await tapText('Simpan Perubahan');
+      await tapText('Simpan perubahan');
       expect(client.patches.single, {
         'category': 'bakery',
         'quantity_needed': '7',
@@ -141,14 +149,16 @@ void main() {
       expect(find.text('7'), findsOneWidget);
       expect(find.text('Makanan siap saji'), findsOneWidget);
 
-      await tapText('Simpan Perubahan');
+      await tapText('Simpan perubahan');
       expect(client.patches.last, {'quantity_needed': '7'});
       expect(find.text('Perubahan request tersimpan.'), findsOneWidget);
-      expect(find.text('7 boks dari 7 boks'), findsOneWidget);
+      expect(find.text('Sisa 7 boks dibutuhkan'), findsOneWidget);
 
-      await tester.pageBack();
+      await tester.tap(find.byTooltip('Menu'));
       await tester.pumpAndSettle();
-      expect(find.text('Dibutuhkan: 7 boks'), findsOneWidget);
+      await tester.tap(find.text('Kembali'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sisa kebutuhan 7 boks'), findsOneWidget);
     },
   );
 }

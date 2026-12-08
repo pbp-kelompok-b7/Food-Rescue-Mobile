@@ -83,6 +83,10 @@ Future<void> _openOwnedRequest(
   WidgetTester tester,
   _RequestActionsClient client,
 ) async {
+  tester.view.physicalSize = const Size(1280, 1200);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
@@ -91,14 +95,22 @@ Future<void> _openOwnedRequest(
     ),
   );
   await tester.pumpAndSettle();
-  await _tap(tester, 'Makanan siap saji');
+  await _tap(tester, 'Kebutuhan Makanan siap saji');
 }
 
 Future<void> _tap(WidgetTester tester, String label) async {
-  final button = find.text(label).last;
-  await tester.ensureVisible(button);
+  final button = find.text(label);
+  if (!tester.any(button)) {
+    await tester.scrollUntilVisible(
+      button,
+      160,
+      scrollable: find.byType(Scrollable).last,
+    );
+  } else {
+    await tester.ensureVisible(button.last);
+  }
   await tester.pumpAndSettle();
-  await tester.tap(button);
+  await tester.tap(button.last);
   await tester.pumpAndSettle();
 }
 
@@ -114,6 +126,12 @@ void main() {
     final client = _RequestActionsClient();
     await _openOwnedRequest(tester, client);
     await _tap(tester, 'Tutup Request');
+    final cancel = tester.getRect(find.widgetWithText(OutlinedButton, 'Batal'));
+    final confirm = tester.getRect(
+      find.widgetWithText(FilledButton, 'Ya, tutup request'),
+    );
+    expect(cancel.left, confirm.left);
+    expect(confirm.top, greaterThan(cancel.bottom));
     await _tap(tester, 'Ya, tutup request');
     expect(
       find.text('Isi alasan penutupan sepanjang 1–1000 karakter.'),
@@ -124,7 +142,7 @@ void main() {
     await _fillReason(tester);
     await _tap(tester, 'Ya, tutup request');
     expect(find.text('Request berhasil ditutup.'), findsOneWidget);
-    expect(find.text('Ditutup'), findsOneWidget);
+    expect(find.text('CLOSED'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Hapus / Arsipkan'),
       200,
@@ -132,7 +150,9 @@ void main() {
     );
     expect(find.text('Tutup Request'), findsNothing);
     expect(find.text('Hapus / Arsipkan'), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kembali'));
     await tester.pumpAndSettle();
     expect(find.text('Ditutup'), findsOneWidget);
   });
@@ -148,7 +168,7 @@ void main() {
     expect(find.text('Request berhasil ditutup.'), findsNothing);
     expect(find.text('Ya, tutup request'), findsNothing);
     await _tap(tester, 'Muat ulang detail');
-    expect(find.text('Ditutup'), findsOneWidget);
+    expect(find.text('CLOSED'), findsOneWidget);
     expect(find.text('Tutup Request'), findsNothing);
   });
 
@@ -164,7 +184,7 @@ void main() {
 
       await _tap(tester, 'Hapus / Arsipkan');
       await _tap(tester, 'Ya, hapus / arsipkan');
-      expect(find.text('Detail permintaan'), findsNothing);
+      expect(find.text('Butuh makanan siap saji'), findsNothing);
       expect(
         find.text('Request berhasil dihapus atau diarsipkan.'),
         findsOneWidget,
@@ -178,7 +198,7 @@ void main() {
       ]);
       if (archive) {
         expect(find.text('Diarsipkan'), findsOneWidget);
-        await _tap(tester, 'Makanan siap saji');
+        await _tap(tester, 'Kebutuhan Makanan siap saji');
         await tester.drag(find.byType(ListView).last, const Offset(0, -400));
         await tester.pumpAndSettle();
         expect(find.text('Hapus / Arsipkan'), findsNothing);

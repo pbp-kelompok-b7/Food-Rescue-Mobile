@@ -6,6 +6,7 @@ import '../services/request_service.dart';
 import '../services/reservation_service.dart';
 import 'pickup_page.dart';
 import 'request_board_page.dart';
+import 'requests/request_app_bar.dart';
 import 'reservations/reservation_inbox_page.dart';
 import 'supply_listing_page.dart';
 
@@ -22,15 +23,32 @@ class _HomePageState extends State<HomePage> {
   int _selectedIndex = 0;
   bool _requestTabVisited = false;
   bool _reservationTabVisited = false;
+  final _requestBoardKey = GlobalKey<RequestBoardPageState>();
   late final ApiClient _apiClient = ApiClient();
   late final RequestService _requestService = RequestService(_apiClient);
   late final ReservationService _reservationService =
       widget.reservationService ?? ReservationService(_apiClient);
 
+  void _selectTab(int index) {
+    setState(() {
+      _selectedIndex = index;
+      if (index == 1) _requestTabVisited = true;
+      if (index == 2) _reservationTabVisited = true;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Food Rescue')),
+      appBar: _selectedIndex == 1
+          ? requestAppBar(
+              context,
+              page: 'Papan request',
+              height: 68,
+              navigateFromBoard: _selectTab,
+              onDashboard: () => _requestBoardKey.currentState?.openDashboard(),
+            )
+          : AppBar(title: const Text('Food Rescue')),
       body: SafeArea(
         child: IndexedStack(
           index: _selectedIndex,
@@ -38,6 +56,7 @@ class _HomePageState extends State<HomePage> {
             const SupplyListingPage(),
             if (_requestTabVisited)
               RequestBoardPage(
+                key: _requestBoardKey,
                 service: _requestService,
                 reservationService: _reservationService,
               )
@@ -53,13 +72,7 @@ class _HomePageState extends State<HomePage> {
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) {
-          setState(() {
-            _selectedIndex = index;
-            if (index == 1) _requestTabVisited = true;
-            if (index == 2) _reservationTabVisited = true;
-          });
-        },
+        onDestinationSelected: _selectTab,
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.inventory_2_outlined),

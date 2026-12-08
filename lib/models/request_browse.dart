@@ -32,6 +32,7 @@ class RequestFilters {
     this.category = '',
     this.intendedUse = '',
     this.donateOnly = '',
+    this.status = '',
     this.ordering = '-created_at',
   });
 
@@ -39,13 +40,15 @@ class RequestFilters {
   final String category;
   final String intendedUse;
   final String donateOnly;
+  final String status;
   final String ordering;
 
-  Map<String, String> toQuery() => {
+  Map<String, String> toQuery({bool mine = false}) => {
     if (resourceType.isNotEmpty) 'resource_type': resourceType,
     if (category.isNotEmpty) 'category': category,
     if (intendedUse.isNotEmpty) 'intended_use': intendedUse,
     if (donateOnly.isNotEmpty) 'donate_only': donateOnly,
+    if (mine && status.isNotEmpty) 'status': status,
     if (ordering != '-created_at') 'ordering': ordering,
   };
 }

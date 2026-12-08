@@ -1,13 +1,27 @@
 import 'package:flutter/material.dart';
 
 import '../../api/api_exception.dart';
+import '../../models/request_amount.dart';
 import '../../models/request_browse.dart';
 import '../../models/request_location.dart';
 import '../../models/resource_request.dart';
 import '../../services/request_service.dart';
 import '../../theme/app_spacing.dart';
+import 'request_app_bar.dart';
 import 'request_display.dart';
+import 'request_form_controls.dart';
 import 'request_location_page.dart';
+import 'request_sign_in_page.dart';
+
+enum _PricePreference {
+  donation('Donasi saja'),
+  capped('Batas harga'),
+  unlimited('Tanpa batas');
+
+  const _PricePreference(this.label);
+
+  final String label;
+}
 
 class RequestFormPage extends StatefulWidget {
   const RequestFormPage({super.key, required this.service, this.initial});
@@ -36,10 +50,16 @@ class _RequestFormPageState extends State<RequestFormPage> {
   late String? _unit = widget.initial?.unit;
   late RequestLocation? _location = widget.initial?.location;
   late DateTime? _deadline = widget.initial?.validUntil;
-  late bool _donateOnly = widget.initial?.donateOnly ?? false;
+  late _PricePreference _pricePreference = widget.initial?.donateOnly == true
+      ? _PricePreference.donation
+      : widget.initial?.maxUnitPrice != null
+      ? _PricePreference.capped
+      : _PricePreference.unlimited;
   bool _saving = false;
   bool _unitConflict = false;
   bool _resourceFieldsLocked = false;
+  bool _sessionExpired = false;
+  String? _quantityError;
   String? _error;
 
   @override
@@ -49,47 +69,11 @@ class _RequestFormPageState extends State<RequestFormPage> {
     super.dispose();
   }
 
-  Future<void> _pickLocation(FormFieldState<RequestLocation> field) async {
-    final location = await Navigator.of(context).push<RequestLocation>(
-      MaterialPageRoute(
-        builder: (_) => RequestLocationPage(
-          service: widget.service,
-          initialLocation: _location,
-        ),
-      ),
-    );
-    if (!mounted || location == null) return;
-    _location = location;
-    field.didChange(location);
-  }
-
   Future<void> _pickDeadline(FormFieldState<DateTime> field) async {
-    final now = DateTime.now().toUtc().add(requestWibOffset);
-    final suggested =
-        _deadline?.add(requestWibOffset) ?? now.add(const Duration(hours: 1));
-    final today = DateTime(now.year, now.month, now.day);
-    final date = await showDatePicker(
-      context: context,
-      firstDate: today,
-      initialDate: suggested.isBefore(now) ? today : suggested,
-      lastDate: DateTime(9999, 12, 31),
-    );
-    if (!mounted || date == null) return;
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(suggested),
-      helpText: 'Pilih jam (WIB)',
-    );
-    if (!mounted || time == null) return;
-    final wallTime = DateTime.utc(
-      date.year,
-      date.month,
-      date.day,
-      time.hour,
-      time.minute,
-    );
-    _deadline = wallTime.subtract(requestWibOffset);
-    field.didChange(_deadline);
+    final deadline = await pickRequestDeadline(context, _deadline);
+    if (!mounted || deadline == null) return;
+    _deadline = deadline;
+    field.didChange(deadline);
   }
 
   Future<void> _submit() async {
@@ -98,6 +82,8 @@ class _RequestFormPageState extends State<RequestFormPage> {
     setState(() {
       _saving = true;
       _unitConflict = false;
+      _sessionExpired = false;
+      _quantityError = null;
       _error = null;
     });
     try {
@@ -110,8 +96,10 @@ class _RequestFormPageState extends State<RequestFormPage> {
         quantity: _decimal(_quantity.text),
         unit: _unit!,
         location: _location!,
-        donateOnly: _donateOnly,
-        maxUnitPrice: _donateOnly || price.isEmpty ? null : price,
+        donateOnly: _pricePreference == _PricePreference.donation,
+        maxUnitPrice: _pricePreference == _PricePreference.capped
+            ? price
+            : null,
         validUntil: _deadline!,
       );
       if (!mounted) return;
@@ -125,13 +113,15 @@ class _RequestFormPageState extends State<RequestFormPage> {
       setState(() {
         final codes = error.codes;
         _unitConflict = codes.contains('unit_locked');
+        _sessionExpired = error.isUnauthenticated;
         if (error.isUnauthenticated) {
           _error =
               'Sesi berakhir. Masuk kembali ke Food Rescue, lalu coba lagi.';
         } else if (_unitConflict) {
           _error = 'Jenis, kategori, peruntukan, dan satuan terkunci karena sudah ada riwayat reservasi.';
         } else if (codes.contains('quantity_floor')) {
-          _error = 'Jumlah kebutuhan tidak boleh kurang dari jumlah yang sudah dialokasikan dan terpenuhi.';
+          _quantityError = 'Jumlah kebutuhan tidak boleh kurang dari jumlah yang sudah dialokasikan dan diterima.';
+          _error = _quantityError;
         } else {
           _error = error.displayMessage;
         }
@@ -154,7 +144,7 @@ class _RequestFormPageState extends State<RequestFormPage> {
     });
   }
 
-  String _decimal(String value) => value.trim().replaceAll(',', '.');
+  String _decimal(String value) => requestDecimalInput(value);
 
   String? _validateNumber(
     String value, {
@@ -187,37 +177,45 @@ class _RequestFormPageState extends State<RequestFormPage> {
     return PopScope(
       canPop: !_saving,
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(widget.initial == null ? 'Buat Request' : 'Edit Request'),
+        backgroundColor: requestPageColor,
+        appBar: requestAppBar(
+          context,
+          page: widget.initial == null ? 'Buat request' : 'Edit request',
         ),
         body: SafeArea(
-          child: FutureBuilder<RequestFilterOptions>(
-            future: _options,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState != ConnectionState.done) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              if (snapshot.hasError) {
-                final error = snapshot.error;
-                return ListView(
-                  padding: const EdgeInsets.all(AppSpacing.pageInset),
-                  children: [
-                    Text(
-                      error is ApiException
-                          ? error.displayMessage
-                          : 'Pilihan resource belum dapat dimuat.',
-                    ),
-                    OutlinedButton(
-                      onPressed: () => setState(() {
-                        _options = widget.service.filterOptions();
-                      }),
-                      child: const Text('Coba lagi'),
-                    ),
-                  ],
-                );
-              }
-              return _buildForm(snapshot.requireData);
-            },
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: requestMobileWidth),
+              child: FutureBuilder<RequestFilterOptions>(
+                future: _options,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState != ConnectionState.done) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (snapshot.hasError) {
+                    final error = snapshot.error;
+                    return ListView(
+                      padding: const EdgeInsets.all(AppSpacing.pageInset),
+                      children: [
+                        Text(
+                          error is ApiException
+                              ? error.displayMessage
+                              : 'Pilihan resource belum dapat dimuat.',
+                        ),
+                        OutlinedButton(
+                          onPressed: () => setState(() {
+                            _options = widget.service.filterOptions();
+                          }),
+                          child: const Text('Coba lagi'),
+                        ),
+                      ],
+                    );
+                  }
+                  return _buildForm(snapshot.requireData);
+                },
+              ),
+            ),
           ),
         ),
       ),
@@ -226,162 +224,335 @@ class _RequestFormPageState extends State<RequestFormPage> {
 
   Widget _buildForm(RequestFilterOptions options) {
     final theme = Theme.of(context);
+    final editing = widget.initial != null;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.extraLarge,
+        32,
+        AppSpacing.extraLarge,
+        64,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          RequestFormHeading(
+            caption: editing
+                ? 'REQUEST / EDIT REQUEST'
+                : 'REQUEST / BUAT REQUEST',
+            title: editing ? 'Perbarui kebutuhanmu.' : 'Lagi butuh apa?',
+            description: 'Jelaskan kebutuhan resource-mu.',
+          ),
+          const SizedBox(height: 30),
+          Material(
+            color: theme.colorScheme.surface,
+            borderRadius: BorderRadius.circular(AppRadius.dialog),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.pageInset),
+              child: _formFields(options),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _formFields(RequestFilterOptions options) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final quantityDecimals =
         options.units
             .where((unit) => unit.code == _unit)
             .firstOrNull
             ?.decimals ??
         3;
-    const gap = SizedBox(height: AppSpacing.medium);
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.pageInset),
-      child: Form(
-        key: _form,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Resource', style: theme.textTheme.titleLarge),
-            gap,
-            _select(
-              label: 'Jenis resource',
-              value: _resourceType,
-              items: options.resourceTypes,
-              onChanged: (value) => setState(() {
-                _resourceType = value;
-                _category = null;
-                _intendedUse = null;
-              }),
-            ),
-            gap,
-            _select(
-              key: ValueKey(('category', _resourceType)),
-              label: 'Kategori',
-              value: _category,
-              items: _resourceType == null
-                  ? []
-                  : options.categoriesFor(_resourceType!),
-              onChanged: (value) => setState(() => _category = value),
-            ),
-            gap,
-            _select(
-              key: ValueKey(('intendedUse', _resourceType)),
-              label: 'Peruntukan',
-              value: _intendedUse,
-              items: _resourceType == null
-                  ? []
-                  : options.intendedUsesFor(_resourceType!),
-              onChanged: (value) => setState(() => _intendedUse = value),
-            ),
-            const SizedBox(height: AppSpacing.large),
-            Text('Jumlah dan preferensi', style: theme.textTheme.titleLarge),
-            gap,
-            _select(
-              label: 'Satuan',
-              value: _unit,
-              items: [
-                for (final unit in options.units)
-                  (code: unit.code, label: unit.label),
+    const gap = SizedBox(height: AppSpacing.large);
+    const sectionGap = SizedBox(height: 28);
+
+    return Form(
+      key: _form,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Resource yang dibutuhkan', style: theme.textTheme.titleLarge),
+          gap,
+          _resourceTypeChoices(options.resourceTypes),
+          gap,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpacing.large,
+            children: [
+              _select(
+                key: ValueKey(('category', _resourceType)),
+                label: 'Kategori',
+                value: _category,
+                items: _resourceType == null
+                    ? []
+                    : options.categoriesFor(_resourceType!),
+                onChanged: (value) => setState(() => _category = value),
+              ),
+              _select(
+                key: ValueKey(('intendedUse', _resourceType)),
+                label: 'Peruntukan',
+                value: _intendedUse,
+                items: _resourceType == null
+                    ? []
+                    : options.intendedUsesFor(_resourceType!),
+                onChanged: (value) => setState(() => _intendedUse = value),
+              ),
+            ],
+          ),
+          sectionGap,
+          Text('Jumlah & preferensi', style: theme.textTheme.titleLarge),
+          gap,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpacing.large,
+            children: [
+              RequestLabeledField(
+                label: 'Jumlah dibutuhkan',
+                child: TextFormField(
+                  key: const ValueKey('request-quantity'),
+                  controller: _quantity,
+                  forceErrorText: _quantityError,
+                  onChanged: (_) {
+                    if (_quantityError == null) return;
+                    setState(() {
+                      _quantityError = null;
+                      _error = null;
+                    });
+                  },
+                  enabled: !_saving,
+                  keyboardType: TextInputType.numberWithOptions(
+                    decimal: quantityDecimals != 0,
+                  ),
+                  decoration: _formInput.copyWith(hintText: 'Jumlah resource'),
+                  validator: (value) => _validateNumber(
+                    value ?? '',
+                    quantity: true,
+                    decimals: quantityDecimals,
+                  ),
+                ),
+              ),
+              _select(
+                label: 'Satuan',
+                value: _unit,
+                items: [
+                  for (final unit in options.units)
+                    (code: unit.code, label: unit.label),
+                ],
+                onChanged: (code) => setState(() => _unit = code),
+              ),
+            ],
+          ),
+          gap,
+          RequestLabeledField(
+            label: 'Preferensi harga',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpacing.small,
+              children: [
+                for (final preference in _PricePreference.values)
+                  _choiceButton(
+                    label: preference.label,
+                    selected: _pricePreference == preference,
+                    onPressed: _saving
+                        ? null
+                        : () => setState(() => _pricePreference = preference),
+                  ),
               ],
-              onChanged: (code) => setState(() => _unit = code),
             ),
+          ),
+          if (_pricePreference == _PricePreference.capped) ...[
             gap,
-            TextFormField(
-              controller: _quantity,
-              enabled: !_saving,
-              keyboardType: TextInputType.numberWithOptions(
-                decimal: quantityDecimals != 0,
-              ),
-              decoration: const InputDecoration(labelText: 'Jumlah kebutuhan'),
-              validator: (value) => _validateNumber(
-                value ?? '',
-                quantity: true,
-                decimals: quantityDecimals,
-              ),
-            ),
-            gap,
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Hanya donasi'),
-              value: _donateOnly,
-              onChanged: _saving
-                  ? null
-                  : (value) => setState(() => _donateOnly = value),
-            ),
-            if (!_donateOnly)
-              TextFormField(
+            RequestLabeledField(
+              label: 'Batas harga per satuan',
+              child: TextFormField(
                 controller: _price,
                 enabled: !_saving,
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                decoration: const InputDecoration(
-                  labelText: 'Harga maksimal per satuan (opsional)',
-                  prefixText: 'Rp ',
-                ),
-                validator: (value) =>
-                    _validateNumber(value ?? '', quantity: false, decimals: 2),
-              ),
-            const SizedBox(height: AppSpacing.large),
-            Text('Lokasi dan batas waktu', style: theme.textTheme.titleLarge),
-            gap,
-            FormField<RequestLocation>(
-              initialValue: _location,
-              validator: (value) =>
-                  value == null ? 'Pilih lokasi kebutuhan.' : null,
-              builder: (field) {
-                final location = field.value;
-                return _picker(
-                  label: 'Lokasi',
-                  value: location == null
-                      ? null
-                      : '${location.label} (${location.area})',
-                  error: field.errorText,
-                  icon: Icons.place_outlined,
-                  onTap: () => _pickLocation(field),
-                );
-              },
-            ),
-            gap,
-            FormField<DateTime>(
-              initialValue: _deadline,
-              validator: (value) =>
-                  value == null ||
-                      (value != widget.initial?.validUntil &&
-                          !value.isAfter(DateTime.now()))
-                  ? 'Pilih batas waktu yang masih akan datang.'
-                  : null,
-              builder: (field) => _picker(
-                label: 'Batas waktu (WIB)',
-                value: field.value == null
-                    ? null
-                    : formatRequestDeadline(field.value!),
-                error: field.errorText,
-                icon: Icons.event_outlined,
-                onTap: () => _pickDeadline(field),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.large),
-            if (_error != null) ...[
-              Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
-              if (_unitConflict && widget.initial != null)
-                TextButton(
-                  onPressed: _restoreResourceFields,
-                  child: const Text('Pulihkan pilihan resource'),
-                ),
-              gap,
-            ],
-            FilledButton(
-              onPressed: _saving ? null : _submit,
-              child: Text(
-                _saving
-                    ? 'Menyimpan…'
-                    : widget.initial == null
-                    ? 'Simpan Request'
-                    : 'Simpan Perubahan',
+                decoration: _formInput.copyWith(prefixText: 'Rp '),
+                validator: (value) => (value ?? '').trim().isEmpty
+                    ? 'Isi batas harga per satuan.'
+                    : _validateNumber(value!, quantity: false, decimals: 2),
               ),
             ),
           ],
+          sectionGap,
+          Text('Area & batas waktu', style: theme.textTheme.titleLarge),
+          gap,
+          FormField<RequestLocation>(
+            initialValue: _location,
+            validator: (value) =>
+                value == null ? 'Pilih lokasi kebutuhan.' : null,
+            builder: (field) => RequestLocationInput(
+              service: widget.service,
+              label: 'Cari area kebutuhan',
+              value: field.value,
+              error: field.errorText,
+              enabled: !_saving,
+              onChanged: (location) {
+                _location = location;
+                field.didChange(location);
+              },
+            ),
+          ),
+          gap,
+          FormField<DateTime>(
+            initialValue: _deadline,
+            validator: (value) =>
+                value == null ||
+                    (value != widget.initial?.validUntil &&
+                        !value.isAfter(DateTime.now()))
+                ? 'Pilih batas waktu yang masih akan datang.'
+                : null,
+            builder: (field) => RequestFormPicker(
+              label: 'Terima tawaran sampai',
+              placeholder: 'Pilih tanggal dan jam (WIB)',
+              value: field.value == null
+                  ? null
+                  : formatRequestDeadline(field.value!),
+              error: field.errorText,
+              onPressed: _saving ? null : () => _pickDeadline(field),
+            ),
+          ),
+          sectionGap,
+          if (_error != null) ...[
+            Text(_error!, style: TextStyle(color: colors.error)),
+            if (_sessionExpired)
+              TextButton(
+                onPressed: () async {
+                  final viewer = await showRequestSignIn(
+                    context,
+                    widget.service,
+                  );
+                  if (!mounted || viewer == null) return;
+                  setState(() {
+                    _sessionExpired = false;
+                    _error = null;
+                  });
+                },
+                child: const Text('Masuk kembali'),
+              ),
+            if (_unitConflict && widget.initial != null)
+              TextButton(
+                onPressed: _restoreResourceFields,
+                child: const Text('Pulihkan pilihan resource'),
+              ),
+            gap,
+          ],
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpacing.medium,
+            children: [
+              FilledButton(
+                style: requestButtonSize,
+                onPressed: _saving ? null : _submit,
+                child: Text(
+                  _saving
+                      ? 'Menyimpan…'
+                      : widget.initial == null
+                      ? 'Terbitkan request'
+                      : 'Simpan perubahan',
+                ),
+              ),
+              OutlinedButton(
+                style: requestSecondaryButton(colors),
+                onPressed: _saving ? null : () => Navigator.pop(context),
+                child: const Text('Batal'),
+              ),
+            ],
+          ),
+          sectionGap,
+          Text(
+            'Request dapat diperbarui setelah diterbitkan.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontSize: 13,
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static const _formInput = InputDecoration(
+    isDense: true,
+    constraints: BoxConstraints(minHeight: requestControlHeight),
+    contentPadding: EdgeInsets.symmetric(
+      horizontal: AppSpacing.medium,
+      vertical: 10,
+    ),
+  );
+
+  Widget _resourceTypeChoices(List<RequestFilterOption> items) {
+    final colors = Theme.of(context).colorScheme;
+    final ordered = [
+      ...items.where((item) => item.code == 'COMPOSTABLE_FOOD_WASTE'),
+      ...items.where((item) => item.code != 'COMPOSTABLE_FOOD_WASTE'),
+    ];
+    return FormField<String>(
+      key: ValueKey(_resourceFieldsLocked),
+      initialValue: items.any((item) => item.code == _resourceType)
+          ? _resourceType
+          : null,
+      validator: (value) => value == null ? 'Pilih jenis resource.' : null,
+      builder: (field) => RequestLabeledField(
+        label: 'Jenis resource',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpacing.small,
+              children: [
+                for (final item in ordered)
+                  _choiceButton(
+                    label: requestResourceTypeLabel(item.code) ?? item.label,
+                    selected: field.value == item.code,
+                    onPressed: _saving || _resourceFieldsLocked
+                        ? null
+                        : () {
+                            if (item.code == _resourceType) return;
+                            field.didChange(item.code);
+                            setState(() {
+                              _resourceType = item.code;
+                              _category = null;
+                              _intendedUse = null;
+                            });
+                          },
+                  ),
+              ],
+            ),
+            if (field.errorText != null)
+              Text(field.errorText!, style: TextStyle(color: colors.error)),
+          ],
         ),
+      ),
+    );
+  }
+
+  Widget _choiceButton({
+    required String label,
+    required bool selected,
+    required VoidCallback? onPressed,
+  }) {
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      selected: selected,
+      child: OutlinedButton(
+        style: selected
+            ? requestButtonSize.merge(
+                OutlinedButton.styleFrom(
+                  side: BorderSide(color: colors.primary),
+                  backgroundColor: colors.primary,
+                  foregroundColor: colors.onPrimary,
+                ),
+              )
+            : requestSecondaryButton(colors),
+        onPressed: onPressed,
+        child: Text(label, textAlign: TextAlign.center),
       ),
     );
   }
@@ -392,46 +563,23 @@ class _RequestFormPageState extends State<RequestFormPage> {
     required String? value,
     required List<RequestFilterOption> items,
     required ValueChanged<String?> onChanged,
-  }) => DropdownButtonFormField<String>(
-    key: ValueKey((label, key, _resourceFieldsLocked)),
-    initialValue: items.any((item) => item.code == value) ? value : null,
-    isExpanded: true,
-    decoration: InputDecoration(labelText: label),
-    items: [
-      for (final item in items)
-        DropdownMenuItem(value: item.code, child: Text(item.label)),
-    ],
-    onChanged: _saving || _resourceFieldsLocked || items.isEmpty
-        ? null
-        : onChanged,
-    validator: (value) =>
-        value == null ? 'Pilih ${label.toLowerCase()}.' : null,
-  );
-
-  Widget _picker({
-    required String label,
-    required String? value,
-    required String? error,
-    required IconData icon,
-    required VoidCallback onTap,
-  }) => OutlinedButton.icon(
-    style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
-    onPressed: _saving ? null : onTap,
-    icon: Icon(icon),
-    label: Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.small),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label),
-          if (value != null) Text(value),
-          if (error != null)
-            Text(
-              error,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-        ],
-      ),
+  }) => RequestLabeledField(
+    label: label,
+    child: DropdownButtonFormField<String>(
+      key: ValueKey((label, key, _resourceFieldsLocked)),
+      initialValue: items.any((item) => item.code == value) ? value : null,
+      isExpanded: true,
+      hint: Text('Pilih ${label.toLowerCase()}'),
+      decoration: _formInput,
+      items: [
+        for (final item in items)
+          DropdownMenuItem(value: item.code, child: Text(item.label)),
+      ],
+      onChanged: _saving || _resourceFieldsLocked || items.isEmpty
+          ? null
+          : onChanged,
+      validator: (value) =>
+          value == null ? 'Pilih ${label.toLowerCase()}.' : null,
     ),
   );
 }

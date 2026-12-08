@@ -1,12 +1,42 @@
 import '../api/api_client.dart';
+import '../models/request_amount.dart';
 import '../models/request_browse.dart';
 import '../models/request_location.dart';
 import '../models/resource_request.dart';
+import '../models/user_ref.dart';
+
+typedef RequestViewer = ({int id, bool isAdmin});
 
 class RequestService {
   RequestService(this._client);
 
   final ApiClient _client;
+
+  Future<RequestViewer?> currentViewer() async {
+    final data = await _client.get('/auth/session/');
+    if (data is Map<String, dynamic>) {
+      if (data['authenticated'] == false) return null;
+      final user = data['user'];
+      if (data['authenticated'] == true &&
+          user is Map<String, dynamic> &&
+          user['id'] is int) {
+        return (id: user['id'] as int, isAdmin: user['is_admin'] == true);
+      }
+    }
+    throw const FormatException('Unexpected auth session response.');
+  }
+
+  Future<UserRef> signIn({
+    required String email,
+    required String password,
+  }) async {
+    await _client.bootstrapCsrf();
+    final data = await _client.post(
+      '/auth/login/',
+      body: {'email': email, 'password': password},
+    ) as Map<String, dynamic>;
+    return UserRef.fromJson(data);
+  }
 
   Future<ResourceRequest> detail(int id) async {
     final data = await _client.get('/requests/$id/') as Map<String, dynamic>;
@@ -57,7 +87,7 @@ class RequestService {
         if (mine) 'scope': 'mine',
         if (search.isNotEmpty) 'q': search,
         if (area.isNotEmpty) 'area': area,
-        ...filters.toQuery(),
+        ...filters.toQuery(mine: mine),
       },
     ) as Map<String, dynamic>;
     return RequestPage.fromJson(data);
@@ -68,11 +98,18 @@ class RequestService {
     return RequestFilterOptions.fromJson(data);
   }
 
-  Future<List<RequestLocation>> searchLocations(String query) async {
-    final data = await _client.get(
-      '/locations/search/',
-      query: {'q': query},
-    ) as Map<String, dynamic>;
+  Future<List<RequestLocation>> searchLocations(String query) =>
+      _lookupLocations('/locations/search/', query);
+
+  Future<List<RequestLocation>> suggestLocations(String query) =>
+      _lookupLocations('/locations/suggestions/', query);
+
+  Future<List<RequestLocation>> _lookupLocations(
+    String path,
+    String query,
+  ) async {
+    final data =
+        await _client.get(path, query: {'q': query}) as Map<String, dynamic>;
     return [
       for (final result in data['results'] as List<dynamic>)
         RequestLocation.fromJson(result as Map<String, dynamic>),
@@ -96,8 +133,9 @@ class RequestService {
       if (resourceType != original?.resourceType) 'resource_type': resourceType,
       if (category != original?.category) 'category': category,
       if (intendedUse != original?.intendedUse) 'intended_use': intendedUse,
-      if (double.tryParse(quantity) !=
-          double.tryParse(original?.quantityNeeded ?? ''))
+      if (original == null ||
+          requestDecimalAmount(quantity, places: 3) !=
+              requestDecimalAmount(original.quantityNeeded, places: 3))
         'quantity_needed': quantity,
       if (unit != original?.unit) 'unit': unit,
       if (location.label != oldLocation?.label ||
@@ -108,8 +146,8 @@ class RequestService {
       if (donateOnly != original?.donateOnly) 'donate_only': donateOnly,
       if (original == null ||
           (!(donateOnly && original.donateOnly) &&
-              double.tryParse(maxUnitPrice ?? '') !=
-                  double.tryParse(original.maxUnitPrice ?? '')))
+              requestDecimalAmount(maxUnitPrice, places: 2) !=
+                  requestDecimalAmount(original.maxUnitPrice, places: 2)))
         'max_unit_price': maxUnitPrice,
       if (validUntil != original?.validUntil)
         'valid_until': validUntil.toUtc().toIso8601String(),
