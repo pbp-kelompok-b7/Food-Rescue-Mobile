@@ -12,6 +12,10 @@ class MobileAppFooter extends StatelessWidget {
     required this.onReservations,
     required this.onPickup,
     this.shareAndAccountLinks,
+    this.onOffer,
+    this.onCreateRequest,
+    this.onLogin,
+    this.onRegister,
   });
 
   final VoidCallback onHome;
@@ -21,6 +25,7 @@ class MobileAppFooter extends StatelessWidget {
   final VoidCallback onReservations;
   final VoidCallback onPickup;
   final List<(String, VoidCallback)>? shareAndAccountLinks;
+  final VoidCallback? onOffer, onCreateRequest, onLogin, onRegister;
 
   @override
   Widget build(BuildContext context) {
@@ -81,12 +86,15 @@ class MobileAppFooter extends StatelessWidget {
                 const SizedBox(width: AppSpacing.large),
                 Expanded(
                   child: _FooterGroup(
-                    title: shareAndAccountLinks == null
-                        ? 'Aktivitas'
-                        : 'Berbagi & akun',
+                    title: 'Berbagi & akun',
                     links:
                         shareAndAccountLinks ??
-                        [('Reservasi', onReservations), ('Pickup', onPickup)],
+                        [
+                          ('Tawarkan resource', onOffer ?? onSupply),
+                          ('Buat request', onCreateRequest ?? onRequests),
+                          ('Masuk', onLogin ?? onHome),
+                          ('Daftar', onRegister ?? onHome),
+                        ],
                   ),
                 ),
               ],

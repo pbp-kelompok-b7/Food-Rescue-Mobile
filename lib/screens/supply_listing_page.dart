@@ -14,6 +14,8 @@ class SupplyListingPage extends StatefulWidget {
     required this.onLogin,
     required this.onClaim,
     this.footer,
+    this.header,
+    this.mine = false,
   });
 
   final FoodRescueApi api;
@@ -21,6 +23,8 @@ class SupplyListingPage extends StatefulWidget {
   final Future<Json?> Function() onLogin;
   final Future<void> Function(int listingId) onClaim;
   final Widget? footer;
+  final PreferredSizeWidget? header;
+  final bool mine;
 
   @override
   State<SupplyListingPage> createState() => _SupplyListingPageState();
@@ -35,7 +39,7 @@ class _SupplyListingPageState extends State<SupplyListingPage> {
   String _category = '';
   String _suitability = '';
   String _ordering = '-created_at';
-  bool _mine = false;
+  late bool _mine = widget.mine;
   int _page = 1;
   late Future<Json> _future;
   Future<Json>? _reference;
@@ -108,7 +112,13 @@ class _SupplyListingPageState extends State<SupplyListingPage> {
     if (!mounted || user == null) return;
     final listing = await Navigator.push<Json>(
       context,
-      MaterialPageRoute(builder: (_) => SupplyEditor(api: widget.api)),
+      MaterialPageRoute(
+        builder: (_) => SupplyEditor(
+          api: widget.api,
+          header: widget.header,
+          footer: widget.footer,
+        ),
+      ),
     );
     if (mounted && listing != null) await _detail(listing);
   }
@@ -123,6 +133,8 @@ class _SupplyListingPageState extends State<SupplyListingPage> {
           user: widget.user,
           onLogin: widget.onLogin,
           onClaim: widget.onClaim,
+          header: widget.header,
+          footer: widget.footer,
         ),
       ),
     );
@@ -820,7 +832,11 @@ class SupplyDetailPage extends StatefulWidget {
     required this.user,
     required this.onLogin,
     required this.onClaim,
+    this.header,
+    this.footer,
   });
+  final PreferredSizeWidget? header;
+  final Widget? footer;
   final String id;
   final FoodRescueApi api;
   final Json? user;
@@ -895,13 +911,15 @@ class _SupplyDetailState extends State<SupplyDetailPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xFFFBFAF7),
-    appBar: AppBar(
-      automaticallyImplyLeading: false,
-      title: Text(
-        'food rescue',
-        style: TextStyle(color: Theme.of(context).colorScheme.primary),
-      ),
-    ),
+    appBar:
+        widget.header ??
+        AppBar(
+          automaticallyImplyLeading: false,
+          title: Text(
+            'food rescue',
+            style: TextStyle(color: Theme.of(context).colorScheme.primary),
+          ),
+        ),
     body: SafeArea(
       child: FutureBuilder<Json>(
         future: _future,
@@ -1022,6 +1040,8 @@ class _SupplyDetailState extends State<SupplyDetailPage> {
                                   MaterialPageRoute(
                                     builder: (_) => SupplyEditor(
                                       api: widget.api,
+                                      header: widget.header,
+                                      footer: widget.footer,
                                       existing: listing,
                                     ),
                                   ),
@@ -1043,6 +1063,9 @@ class _SupplyDetailState extends State<SupplyDetailPage> {
                     ),
                   ] else if (open)
                     FilledButton(
+                      style: FilledButton.styleFrom(
+                        alignment: Alignment.centerLeft,
+                      ),
                       onPressed: () async {
                         final user = _user ?? await widget.onLogin();
                         if (!context.mounted || user == null) return;
@@ -1125,6 +1148,8 @@ class _SupplyDetailState extends State<SupplyDetailPage> {
                         style: muted,
                       ),
                   ],
+                  const SizedBox(height: 32),
+                  ?widget.footer,
                 ],
               ),
             ),

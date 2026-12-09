@@ -4,6 +4,17 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val releaseKeystore = System.getenv("ANDROID_KEYSTORE_PATH")
+val releaseSigningRequired = System.getenv("ANDROID_REQUIRE_RELEASE_SIGNING") == "true"
+val releaseCredentials = listOf(
+    releaseKeystore,
+    System.getenv("ANDROID_KEYSTORE_PASSWORD"),
+    System.getenv("ANDROID_KEY_ALIAS"),
+    System.getenv("ANDROID_KEY_PASSWORD"),
+)
+val hasReleaseSigning = releaseCredentials.all { !it.isNullOrBlank() }
+check(!releaseSigningRequired || hasReleaseSigning) { "Release signing configuration is incomplete." }
+
 android {
     namespace = "id.ac.ui.pbp.b7.food_rescue_mobile"
     compileSdk = flutter.compileSdkVersion
@@ -29,11 +40,21 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("production") {
+                storeFile = file(requireNotNull(releaseKeystore))
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Local and pull-request builds may use debug signing; published builds must use production signing.
+            signingConfig = signingConfigs.getByName(if (hasReleaseSigning) "production" else "debug")
         }
     }
 }
