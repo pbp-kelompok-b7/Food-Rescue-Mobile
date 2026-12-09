@@ -19,6 +19,7 @@ import '../reservations/reservation_widgets.dart'
 class RequestOfferFormPage extends StatefulWidget {
   const RequestOfferFormPage({
     super.key,
+    this.onNavigate,
     required this.requestId,
     required this.service,
     required this.requestService,
@@ -29,6 +30,8 @@ class RequestOfferFormPage extends StatefulWidget {
   final ReservationService service;
   final RequestService requestService;
   final RequestPageChrome? chrome;
+
+  final ValueChanged<String>? onNavigate;
 
   @override
   State<RequestOfferFormPage> createState() => _RequestOfferFormPageState();
@@ -257,6 +260,7 @@ class _RequestOfferFormPageState extends State<RequestOfferFormPage> {
       await Navigator.of(context).pushReplacement<void, void>(
         MaterialPageRoute(
           builder: (_) => ReservationDetailPage(
+            onNavigate: widget.onNavigate,
             id: reservation.id,
             service: widget.service,
           ),

@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:food_rescue_mobile/data/food_rescue_api.dart';
+import 'package:food_rescue_mobile/data/resource_updates.dart';
 import 'package:food_rescue_mobile/screens/account_page.dart';
 import 'package:food_rescue_mobile/theme/app_theme.dart';
 import 'package:food_rescue_mobile/screens/dashboard_page.dart';
@@ -28,11 +29,12 @@ class ProfileApi extends FoodRescueApi {
 }
 
 class DashboardApi extends FoodRescueApi {
+  int count = 3;
   DashboardApi() : super('http://localhost/api/v1/', null);
   @override
   Future<Json> listings(Json filters) async {
     expect(filters['scope'], 'mine');
-    return {'count': 3, 'results': <Json>[]};
+    return {'count': count, 'results': <Json>[]};
   }
 }
 
@@ -74,13 +76,14 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
+    final api = DashboardApi();
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
         home: Scaffold(
           body: DashboardPage(
             user: {'id': 1, 'display_name': 'Fiqhi'},
-            api: DashboardApi(),
+            api: api,
             requests: DashboardRequests(),
             reservations: DashboardReservations(),
             onProfile: () {},
@@ -100,6 +103,10 @@ void main() {
     await tester.tap(find.text('Resource (3)'));
     await tester.pumpAndSettle();
     expect(find.text('Resource milik saya').hitTestable(), findsOneWidget);
+    api.count = 4;
+    ResourceUpdates.instance.didWrite('/listings/');
+    await tester.pumpAndSettle();
+    expect(find.text('Resource (4)'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

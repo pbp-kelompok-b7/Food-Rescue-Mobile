@@ -4,6 +4,7 @@ import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 import 'package:flutter/foundation.dart';
 
 import '../config/env.dart';
+import '../data/resource_updates.dart';
 import 'api_exception.dart';
 
 /// Thin HTTP layer over the Django REST Framework web service.
@@ -122,6 +123,7 @@ class ApiClient {
     }
 
     if (status >= 200 && status < 300) {
+      if (isUnsafe) ResourceUpdates.instance.didWrite(path);
       if (status == 204 || data == null) return null;
       if (data is Map<String, dynamic> && data['success'] == true) {
         return data['data'];

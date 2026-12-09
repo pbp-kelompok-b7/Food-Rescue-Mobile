@@ -118,6 +118,8 @@ class RequestService {
 
   Future<bool> save({
     ResourceRequest? original,
+    String? title,
+    String? description,
     required String resourceType,
     required String category,
     required String intendedUse,
@@ -130,6 +132,13 @@ class RequestService {
   }) async {
     final oldLocation = original?.location;
     final body = <String, dynamic>{
+      if (title != null &&
+          (original == null || title.trim() != (original.title ?? '')))
+        'title': title.trim(),
+      if (description != null &&
+          (original == null ||
+              description.trim() != (original.description ?? '')))
+        'description': description.trim(),
       if (resourceType != original?.resourceType) 'resource_type': resourceType,
       if (category != original?.category) 'category': category,
       if (intendedUse != original?.intendedUse) 'intended_use': intendedUse,

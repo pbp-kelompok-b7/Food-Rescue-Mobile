@@ -278,6 +278,7 @@ class _HomePageState extends State<HomePage> {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => ClaimFormPage(
+          onNavigate: _navigateFromModule,
           listingId: listingId,
           service: _reservationService,
           onHome: _closeRouteThenOpenHome,
@@ -322,6 +323,54 @@ class _HomePageState extends State<HomePage> {
       _visited.add(destination);
     });
     if (leavingMyRequests) _requestBoardKey.currentState?.refresh();
+  }
+
+  void _navigateFromModule(String destination) {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    switch (destination) {
+      case 'Beranda':
+        _open(_Destination.home);
+        break;
+      case 'Cari resource':
+        _open(_Destination.supply);
+        break;
+      case 'Papan request':
+        _open(_Destination.requests);
+        break;
+      case 'Request saya':
+        _open(_Destination.myRequests);
+        break;
+      case 'Reservasi':
+        _open(_Destination.reservations);
+        break;
+      case 'Pickup':
+        _open(_Destination.pickup);
+        break;
+      case 'Profil saya':
+        _openAccount();
+        break;
+      case 'Keluar':
+        _logout();
+        break;
+      case 'Supply saya':
+        Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => Scaffold(
+              appBar: _routeHeader,
+              body: SupplyListingPage(
+                api: widget.api,
+                user: _user,
+                onLogin: _openAccount,
+                onClaim: _claimListing,
+                mine: true,
+                header: _routeHeader,
+                footer: _footer,
+              ),
+            ),
+          ),
+        );
+        break;
+    }
   }
 
   void _openHome() {
@@ -408,6 +457,7 @@ class _HomePageState extends State<HomePage> {
   );
 
   Widget _myRequestsPage({Key? key}) => RequestBoardPage(
+    onNavigate: _navigateFromModule,
     key: key,
     mine: true,
     signedIn: true,
@@ -504,6 +554,7 @@ class _HomePageState extends State<HomePage> {
                         const SizedBox.shrink(),
                       if (_visited.contains(_Destination.requests))
                         RequestBoardPage(
+                          onNavigate: _navigateFromModule,
                           key: _requestBoardKey,
                           service: _requestService,
                           reservationService: _reservationService,
@@ -519,6 +570,7 @@ class _HomePageState extends State<HomePage> {
                         const SizedBox.shrink(),
                       if (_visited.contains(_Destination.reservations))
                         ReservationInboxPage(
+                          onNavigate: _navigateFromModule,
                           key: ValueKey(_reservationRevision),
                           service: _reservationService,
                           footer: footer,
@@ -534,9 +586,11 @@ class _HomePageState extends State<HomePage> {
                         const SizedBox.shrink(),
                       if (_visited.contains(_Destination.pickup))
                         PickupPage(
+                          onNavigate: _navigateFromModule,
                           pickupService: _pickupService,
                           reservationService: _reservationService,
                           footer: const TransactionFooter(),
+                          onAccount: () => _navigateFromModule('Profil saya'),
                         )
                       else
                         const SizedBox.shrink(),
@@ -556,6 +610,7 @@ class _HomePageState extends State<HomePage> {
                           onProfile: _openAccount,
                           children: [
                             ReservationInboxPage(
+                              onNavigate: _navigateFromModule,
                               service: _reservationService,
                               footer: footer,
                               onBrowseListings: () =>

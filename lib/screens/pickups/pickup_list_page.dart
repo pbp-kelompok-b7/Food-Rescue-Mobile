@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../data/resource_updates.dart';
+
 import '../../api/api_client.dart';
 import '../../api/api_exception.dart';
 import '../../models/pickup.dart';
@@ -57,6 +59,13 @@ class _PickupListPageState extends State<PickupListPage> {
   void initState() {
     super.initState();
     _load();
+    ResourceUpdates.instance.addListener(_load);
+  }
+
+  @override
+  void dispose() {
+    ResourceUpdates.instance.removeListener(_load);
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -81,6 +90,7 @@ class _PickupListPageState extends State<PickupListPage> {
         if (!_isCurrentLoad(generation)) return;
         _hasSession = viewer != null;
         _viewerId = viewer?.id;
+        _viewerHasWhatsapp = viewer?.whatsappNumber?.trim().isNotEmpty == true;
         if (viewer != null && _role != PickupRole.receiver) {
           final accepted = await _reservationService.list(
             role: 'provider',
@@ -128,6 +138,7 @@ class _PickupListPageState extends State<PickupListPage> {
       mounted && generation == _loadGeneration;
 
   int? _viewerId;
+  bool _viewerHasWhatsapp = false;
 
   @override
   Widget build(BuildContext context) {
@@ -394,7 +405,8 @@ class _PickupListPageState extends State<PickupListPage> {
           reservationStatus: reservation.status,
           pickupExists: reservation.pickup != null,
           contactsReady:
-              reservation.contact?.whatsappNumber?.isNotEmpty == true,
+              _viewerHasWhatsapp &&
+              reservation.contact?.whatsappNumber?.trim().isNotEmpty == true,
           resourceDeadline: deadline,
           location: location,
           terms: reservation.acceptedSnapshot ?? reservation.terms,
@@ -403,6 +415,7 @@ class _PickupListPageState extends State<PickupListPage> {
           receiverWhatsappUrl: reservation.contact?.whatsappUrl,
           pickupService: _pickupService,
           reservationService: _reservationService,
+          onAccountItemSelected: widget.onNavigate,
           onNavigate: widget.onNavigate,
           onAccount: widget.onAccount,
         ),

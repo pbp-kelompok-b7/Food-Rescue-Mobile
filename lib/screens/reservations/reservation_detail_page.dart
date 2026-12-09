@@ -8,6 +8,7 @@ import '../../api/api_exception.dart';
 import '../../models/reservation.dart';
 import '../../models/user_ref.dart';
 import '../../services/reservation_service.dart';
+import '../../services/pickup_service.dart';
 import '../../theme/app_spacing.dart';
 import '../../widgets/mobile_app_footer.dart';
 import '../../widgets/mobile_app_header.dart';
@@ -21,6 +22,7 @@ typedef WhatsAppLauncher = Future<bool> Function(Uri uri);
 class ReservationDetailPage extends StatefulWidget {
   const ReservationDetailPage({
     super.key,
+    this.onNavigate,
     required this.id,
     this.service,
     this.onHome,
@@ -35,6 +37,8 @@ class ReservationDetailPage extends StatefulWidget {
   final VoidCallback? onMenu;
   final VoidCallback? onAccount;
   final WhatsAppLauncher? whatsAppLauncher;
+
+  final ValueChanged<String>? onNavigate;
 
   @override
   State<ReservationDetailPage> createState() => _ReservationDetailPageState();
@@ -721,6 +725,10 @@ class _ReservationDetailPageState extends State<ReservationDetailPage> {
       context,
       MaterialPageRoute<void>(
         builder: (_) => SchedulePickupPage(
+          onNavigate: widget.onNavigate,
+          onAccountItemSelected: widget.onNavigate,
+          pickupService: PickupService(_service.client),
+          reservationService: _service,
           reservationId: reservation.id,
           currentUserId: viewerId!,
           providerId: reservation.provider.id,
@@ -732,6 +740,10 @@ class _ReservationDetailPageState extends State<ReservationDetailPage> {
               reservation.contact?.whatsappNumber?.trim().isNotEmpty == true,
           resourceDeadline: deadline,
           location: terms.location ?? const <String, dynamic>{},
+          terms: terms,
+          providerName: reservation.provider.displayName,
+          receiverName: reservation.receiver.displayName,
+          receiverWhatsappUrl: reservation.contact?.whatsappUrl,
         ),
       ),
     );

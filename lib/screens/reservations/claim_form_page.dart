@@ -14,6 +14,7 @@ import 'reservation_widgets.dart';
 class ClaimFormPage extends StatefulWidget {
   const ClaimFormPage({
     super.key,
+    this.onNavigate,
     required this.listingId,
     this.service,
     this.onHome,
@@ -28,6 +29,8 @@ class ClaimFormPage extends StatefulWidget {
   final VoidCallback? onMenu;
   final VoidCallback? onAccount;
   final VoidCallback? onBackToListing;
+
+  final ValueChanged<String>? onNavigate;
 
   @override
   State<ClaimFormPage> createState() => _ClaimFormPageState();
@@ -145,6 +148,7 @@ class _ClaimFormPageState extends State<ClaimFormPage> {
       await Navigator.of(context).pushReplacement<void, void>(
         MaterialPageRoute(
           builder: (_) => ReservationDetailPage(
+            onNavigate: widget.onNavigate,
             id: reservation.id,
             service: _service,
             onHome: widget.onHome,

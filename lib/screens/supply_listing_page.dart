@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../data/resource_updates.dart';
+
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../data/food_rescue_api.dart';
@@ -48,6 +51,7 @@ class _SupplyListingPageState extends State<SupplyListingPage> {
   void initState() {
     super.initState();
     _future = _fetch();
+    ResourceUpdates.instance.addListener(_load);
   }
 
   @override
@@ -62,6 +66,7 @@ class _SupplyListingPageState extends State<SupplyListingPage> {
 
   @override
   void dispose() {
+    ResourceUpdates.instance.removeListener(_load);
     _search.dispose();
     super.dispose();
   }

@@ -54,7 +54,10 @@ class _EditPickupInstructionsPageState extends State<EditPickupInstructionsPage>
     final wideLayout = MediaQuery.sizeOf(context).width >= 761;
     return Scaffold(
       appBar: PickupModuleHeader(
-        onHome: () => Navigator.of(context).popUntil((route) => route.isFirst),
+        onHome: () {
+          Navigator.of(context).popUntil((route) => route.isFirst);
+          widget.onNavigate?.call('Beranda');
+        },
         onMenu: () => setState(() => _menuOpen = !_menuOpen),
         menuOpen: _menuOpen,
         onAccount: widget.onAccount,

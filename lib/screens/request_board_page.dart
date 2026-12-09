@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../data/resource_updates.dart';
+
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
 import '../models/request_browse.dart';
@@ -18,6 +20,7 @@ import 'requests/request_sign_in_page.dart';
 class RequestBoardPage extends StatefulWidget {
   const RequestBoardPage({
     super.key,
+    this.onNavigate,
     this.service,
     this.reservationService,
     this.mine = false,
@@ -36,6 +39,8 @@ class RequestBoardPage extends StatefulWidget {
   final VoidCallback? onBrowseListings;
   final Widget? footer;
   final RequestPageChrome? chrome;
+
+  final ValueChanged<String>? onNavigate;
 
   @override
   RequestBoardPageState createState() => RequestBoardPageState();
@@ -67,10 +72,12 @@ class RequestBoardPageState extends State<RequestBoardPage> {
   void initState() {
     super.initState();
     _requests = _load(1);
+    ResourceUpdates.instance.addListener(_reload);
   }
 
   @override
   void dispose() {
+    ResourceUpdates.instance.removeListener(_reload);
     _searchController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -131,6 +138,7 @@ class RequestBoardPageState extends State<RequestBoardPage> {
     Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => RequestDetailPage(
+          onNavigate: widget.onNavigate,
           requestId: request.id,
           service: _service,
           reservationService: _reservationService,

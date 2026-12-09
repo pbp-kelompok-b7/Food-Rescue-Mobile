@@ -3,6 +3,8 @@ import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 import 'package:flutter/foundation.dart';
 
+import 'resource_updates.dart';
+
 typedef Json = Map<String, dynamic>;
 
 class ApiFailure implements Exception {
@@ -63,10 +65,18 @@ class FoodRescueApi {
       throw const ApiFailure('Tidak dapat terhubung ke Food Rescue.');
     }
     final status = response.statusCode ?? 0;
-    if (status == 204) return null;
+    if (status == 204) {
+      if (method != 'GET' && method != 'HEAD') {
+        ResourceUpdates.instance.didWrite(path);
+      }
+      return null;
+    }
     final envelope = response.data;
     if (envelope is Map<String, dynamic>) {
       if (status >= 200 && status < 300 && envelope['success'] == true) {
+        if (method != 'GET' && method != 'HEAD') {
+          ResourceUpdates.instance.didWrite(path);
+        }
         return envelope['data'];
       }
       final fields = <String, String>{};

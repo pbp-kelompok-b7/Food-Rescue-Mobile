@@ -11,10 +11,17 @@ import 'reservation_detail_page.dart';
 import 'reservation_widgets.dart';
 
 class OfferFormPage extends StatefulWidget {
-  const OfferFormPage({super.key, this.requestId, this.service});
+  const OfferFormPage({
+    super.key,
+    this.requestId,
+    this.service,
+    this.onNavigate,
+  });
 
   final int? requestId;
   final ReservationService? service;
+
+  final ValueChanged<String>? onNavigate;
 
   @override
   State<OfferFormPage> createState() => _OfferFormPageState();
@@ -367,8 +374,11 @@ class _OfferFormPageState extends State<OfferFormPage> {
       if (!mounted) return;
       await Navigator.of(context).pushReplacement<void, void>(
         MaterialPageRoute(
-          builder: (_) =>
-              ReservationDetailPage(id: reservation.id, service: _service),
+          builder: (_) => ReservationDetailPage(
+            onNavigate: widget.onNavigate,
+            id: reservation.id,
+            service: _service,
+          ),
         ),
       );
     } on ApiException catch (error) {

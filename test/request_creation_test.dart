@@ -246,6 +246,14 @@ void main() {
     await tapText('Terbitkan request');
     expect(find.text('Isi jumlah kebutuhan.'), findsOneWidget);
     expect(client.createdBody, isNull);
+    await tester.enterText(
+      find.byKey(const ValueKey('request-title')),
+      'Ampas kopi untuk kebun',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('request-description')),
+      'Untuk kompos komunitas.',
+    );
     await tapText('Bahan organik');
     await tapDropdown('Pilih kategori');
     await tapText('Ampas kopi');
@@ -278,6 +286,8 @@ void main() {
     await tapText('Terbitkan request');
 
     expect(client.createdBody, {
+      'title': 'Ampas kopi untuk kebun',
+      'description': 'Untuk kompos komunitas.',
       'resource_type': 'COMPOSTABLE_FOOD_WASTE',
       'category': 'coffee_grounds',
       'intended_use': 'COMPOSTING',
@@ -310,8 +320,9 @@ void main() {
     ]);
     expect(find.text('Request berhasil dibuat.'), findsOneWidget);
     expect(find.text('OPEN'), findsOneWidget);
-    await tapText('Kebutuhan Ampas kopi');
-    expect(find.text('Butuh ampas kopi'), findsOneWidget);
+    await tapText('Ampas kopi untuk kebun');
+    expect(find.text('Ampas kopi untuk kebun'), findsWidgets);
+    expect(find.text('Untuk kompos komunitas.'), findsWidgets);
     expect(
       find.widgetWithText(FilledButton, 'Tawarkan resource'),
       findsNothing,

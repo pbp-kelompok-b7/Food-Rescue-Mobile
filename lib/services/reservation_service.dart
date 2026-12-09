@@ -10,6 +10,9 @@ class ReservationService {
 
   final ApiClient _client;
 
+  /// Reuse the authenticated transport for related reservation workflows.
+  ApiClient get client => _client;
+
   /// Current authenticated session user, or null when signed out.
   Future<UserRef?> currentViewer() async {
     final data = await _client.get('/auth/session/');

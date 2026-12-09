@@ -89,9 +89,9 @@ class _SchedulePickupPageState extends State<SchedulePickupPage> {
 
   Future<void> _loadReservationSummary() async {
     try {
-      final reservation = await (widget.reservationService ??
-              ReservationService(ApiClient()))
-          .detail(widget.reservationId);
+      final reservation =
+          await (widget.reservationService ?? ReservationService(ApiClient()))
+              .detail(widget.reservationId);
       if (mounted) setState(() => _reservationSummary = reservation);
     } on ApiException {
       // The schedule form can still use the reservation details passed by its caller.
@@ -292,7 +292,8 @@ class _SchedulePickupPageState extends State<SchedulePickupPage> {
     final isReceiver = widget.currentUserId == widget.receiverId;
     final reservationAccepted =
         widget.reservationStatus == ReservationStatus.accepted;
-    final terms = widget.terms ??
+    final terms =
+        widget.terms ??
         _reservationSummary?.acceptedSnapshot ??
         _reservationSummary?.terms;
     final agreementLocation = terms?.location == null
@@ -536,9 +537,7 @@ class _SchedulePickupPageState extends State<SchedulePickupPage> {
                             maxLength: 2000,
                             minLines: 4,
                             maxLines: 6,
-                            decoration: const InputDecoration(
-                              counterText: '',
-                            ),
+                            decoration: const InputDecoration(counterText: ''),
                           ),
                           const SizedBox(height: AppSpacing.small),
                           Text(
@@ -609,12 +608,17 @@ class _SchedulePickupPageState extends State<SchedulePickupPage> {
   }
 
   PickupModuleHeader _appHeader(BuildContext context) => PickupModuleHeader(
-    onHome: () => Navigator.of(context).popUntil((route) => route.isFirst),
+    onHome: () {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      widget.onNavigate?.call('Beranda');
+    },
     onMenu: () => setState(() => _menuOpen = !_menuOpen),
     menuOpen: _menuOpen,
     onAccount: widget.onAccount,
     onAccountItemSelected:
-        widget.onAccountItemSelected ?? _navigateAccountItem,
+        widget.onAccountItemSelected ??
+        widget.onNavigate ??
+        _navigateAccountItem,
   );
 
   void _navigateAccountItem(String item) {
@@ -724,12 +728,8 @@ class _SchedulePickupPageState extends State<SchedulePickupPage> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: row('Provider', providerName ?? 'Provider'),
-                ),
-                Expanded(
-                  child: row('Receiver', receiverName ?? 'Receiver'),
-                ),
+                Expanded(child: row('Provider', providerName ?? 'Provider')),
+                Expanded(child: row('Receiver', receiverName ?? 'Receiver')),
               ],
             ),
             row(
