@@ -7,7 +7,7 @@ import '../theme/app_spacing.dart';
 import '../widgets/mobile_app_footer.dart';
 import '../widgets/mobile_app_header.dart';
 import 'landing_page.dart';
-import 'pickup_page.dart';
+import 'pickups/pickup_page.dart';
 import 'request_board_page.dart';
 import 'reservations/reservation_inbox_page.dart';
 import 'supply_listing_page.dart';
@@ -183,15 +183,7 @@ class _HomePageState extends State<HomePage> {
                         )
                       else
                         const SizedBox.shrink(),
-                      const _ModulePreview(
-                        footer: Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: AppSpacing.pageInset,
-                          ),
-                          child: TransactionFooter(),
-                        ),
-                        child: PickupPage(),
-                      ),
+                      const PickupPage(footer: TransactionFooter()),
                     ],
                   ),
                 ),
