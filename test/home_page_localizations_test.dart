@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:food_rescue_mobile/api/api_client.dart';
+import 'package:food_rescue_mobile/data/food_rescue_api.dart';
 import 'package:food_rescue_mobile/models/reservation.dart';
 import 'package:food_rescue_mobile/models/user_ref.dart';
 import 'package:food_rescue_mobile/screens/home_page.dart';
@@ -13,7 +14,12 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(home: HomePage(reservationService: _SignedInReservations())),
+      MaterialApp(
+        home: HomePage(
+          api: _SignedInApi(),
+          reservationService: _SignedInReservations(),
+        ),
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -28,6 +34,13 @@ void main() {
     expect(find.byTooltip('Akun saya'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+}
+
+class _SignedInApi extends FoodRescueApi {
+  _SignedInApi() : super('http://127.0.0.1/api/v1/', null);
+
+  @override
+  Future<Json?> session() async => {'id': 7, 'display_name': 'Pengguna'};
 }
 
 class _SignedInReservations extends ReservationService {

@@ -19,11 +19,12 @@ import 'api_exception.dart';
 ///
 /// This client is transport only; it holds no business logic.
 class ApiClient {
-  ApiClient({Dio? dio, CookieJar? cookieJar})
+  ApiClient({Dio? dio, CookieJar? cookieJar, String baseUrl = Env.apiBaseUrl})
     : _cookieJar = cookieJar ?? CookieJar(),
+      _baseUrl = baseUrl.replaceFirst(RegExp(r'/+$'), ''),
       _dio = dio ?? Dio() {
     _dio.options
-      ..baseUrl = Env.apiBaseUrl
+      ..baseUrl = _baseUrl
       ..connectTimeout = const Duration(seconds: 15)
       ..receiveTimeout = const Duration(seconds: 20)
       ..headers['Accept'] = 'application/json'
@@ -40,6 +41,7 @@ class ApiClient {
 
   final Dio _dio;
   final CookieJar _cookieJar;
+  final String _baseUrl;
   String? _csrfTokenValue;
 
   CookieJar get cookieJar => _cookieJar;
@@ -48,7 +50,7 @@ class ApiClient {
   Future<String?> _csrfToken() async {
     if (_csrfTokenValue != null) return _csrfTokenValue;
 
-    final uri = Uri.parse(Env.apiBaseUrl);
+    final uri = Uri.parse(_baseUrl);
     final cookies = await _cookieJar.loadForRequest(uri);
     for (final c in cookies) {
       if (c.name == 'csrftoken') return c.value;
@@ -86,6 +88,7 @@ class ApiClient {
     if (isUnsafe) {
       final token = await _csrfToken();
       if (token != null) headers['X-CSRFToken'] = token;
+      if (!kIsWeb) headers['Origin'] = Uri.parse(_baseUrl).origin;
       headers['Content-Type'] = 'application/json';
     }
 

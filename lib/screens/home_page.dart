@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
-import '../api/api_exception.dart';
+import '../data/food_rescue_api.dart';
+import '../services/pickup_service.dart';
 import '../services/reservation_service.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/mobile_app_footer.dart';
 import '../widgets/mobile_app_header.dart';
+import 'account_page.dart';
 import 'landing_page.dart';
 import 'pickups/pickup_page.dart';
 import 'request_board_page.dart';
@@ -26,8 +28,9 @@ enum _Destination {
 enum _Menu { navigation, account }
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, this.reservationService});
+  const HomePage({super.key, required this.api, this.reservationService});
 
+  final FoodRescueApi api;
   final ReservationService? reservationService;
 
   @override
@@ -46,13 +49,21 @@ class _HomePageState extends State<HomePage> {
 
   final _landingScroll = ScrollController();
   final _howItWorks = GlobalKey();
+  final _visited = <_Destination>{};
+  late final _activityApi = ApiClient(
+    baseUrl: widget.api.baseUrl,
+    cookieJar: widget.api.cookieJar,
+  );
   late final ReservationService _reservationService =
-      widget.reservationService ?? ReservationService(ApiClient());
+      widget.reservationService ?? ReservationService(_activityApi);
+  late final _pickupService = PickupService(_activityApi);
 
   _Destination _destination = _Destination.home;
   _Menu? _menu;
-  bool _reservationVisited = false;
-  bool _signedIn = false;
+  Json? _user;
+  bool _checkingSession = true;
+  bool _loggingOut = false;
+  int _supplyRevision = 0;
 
   @override
   void initState() {
@@ -62,13 +73,83 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _loadSession() async {
     try {
-      final viewer = await _reservationService.currentViewer();
-      if (mounted && viewer != null) setState(() => _signedIn = true);
-    } on ApiException {
+      final user = await widget.api.session();
+      if (mounted && _checkingSession) _setUser(user);
+    } on ApiFailure {
       // Public navigation stays usable when the session check is unavailable.
-    } on FormatException {
-      // A malformed session response does not prevent public browsing.
+    } finally {
+      if (mounted) setState(() => _checkingSession = false);
     }
+  }
+
+  void _setUser(Json? user) {
+    setState(() {
+      if (_user?['id'] != user?['id']) {
+        _visited.removeAll(_activityDestinations);
+        if (_activityDestinations.contains(_destination)) {
+          if (user == null) {
+            _destination = _Destination.home;
+          } else {
+            _visited.add(_destination);
+          }
+        }
+      }
+      _user = user;
+      _checkingSession = false;
+    });
+  }
+
+  Future<Json?> _openAccount({bool register = false}) async {
+    setState(() => _menu = null);
+    final user = await Navigator.of(context).push<Json>(
+      MaterialPageRoute(
+        builder: (_) =>
+            AccountPage(api: widget.api, user: _user, register: register),
+      ),
+    );
+    if (mounted && user != null) _setUser(user);
+    return _user;
+  }
+
+  Future<void> _logout() async {
+    if (_loggingOut) return;
+    setState(() {
+      _menu = null;
+      _loggingOut = true;
+    });
+    try {
+      await widget.api.logout();
+      if (mounted) _setUser(null);
+    } on ApiFailure catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _loggingOut = false);
+    }
+  }
+
+  Future<void> _offerSupply() async {
+    final user = _user ?? await _openAccount();
+    if (!mounted || user == null) return;
+    final listing = await Navigator.of(context).push<Json>(
+      MaterialPageRoute(builder: (_) => SupplyEditor(api: widget.api)),
+    );
+    if (!mounted || listing == null) return;
+    _supplyRevision++;
+    _open(_Destination.supply);
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => SupplyDetailPage(
+          id: listing['id'].toString(),
+          api: widget.api,
+          user: _user,
+          onLogin: _openAccount,
+          onClaim: () => _open(_Destination.reservations),
+        ),
+      ),
+    );
   }
 
   @override
@@ -85,9 +166,7 @@ class _HomePageState extends State<HomePage> {
     setState(() {
       _destination = destination;
       _menu = null;
-      if (destination == _Destination.reservations) {
-        _reservationVisited = true;
-      }
+      _visited.add(destination);
     });
   }
 
@@ -132,7 +211,7 @@ class _HomePageState extends State<HomePage> {
           onHome: _openHome,
           onMenu: () => _toggleMenu(_Menu.navigation),
           menuOpen: _menu == _Menu.navigation,
-          onAccount: _signedIn ? () => _toggleMenu(_Menu.account) : null,
+          onAccount: _user != null ? () => _toggleMenu(_Menu.account) : null,
           accountOpen: _menu == _Menu.account,
         ),
         body: SafeArea(
@@ -150,10 +229,19 @@ class _HomePageState extends State<HomePage> {
                           ? _activityDestinations
                           : [
                               ..._publicDestinations,
-                              if (!_signedIn) ..._activityDestinations,
+                              if (_user == null) ..._activityDestinations,
                             ],
                       selected: _destination,
                       onSelected: _open,
+                      actions: [
+                        if (_menu == _Menu.account) ...[
+                          ('Profil', _openAccount),
+                          if (!_loggingOut) ('Keluar', _logout),
+                        ] else if (!_checkingSession && _user == null) ...[
+                          ('Masuk', _openAccount),
+                          ('Daftar', () => _openAccount(register: true)),
+                        ],
+                      ],
                     ),
                   ),
                 Expanded(
@@ -166,24 +254,42 @@ class _HomePageState extends State<HomePage> {
                         howItWorksKey: _howItWorks,
                         onSupply: () => _open(_Destination.supply),
                         onRequests: () => _open(_Destination.requests),
+                        onOffer: _offerSupply,
+                        onRegister: !_checkingSession && _user == null
+                            ? () => _openAccount(register: true)
+                            : null,
                         footer: footer,
                       ),
-                      _ModulePreview(
-                        footer: footer,
-                        child: const SupplyListingPage(),
-                      ),
+                      if (_visited.contains(_Destination.supply))
+                        SupplyListingPage(
+                          key: ValueKey(_supplyRevision),
+                          api: widget.api,
+                          user: _user,
+                          onLogin: _openAccount,
+                          onClaim: () => _open(_Destination.reservations),
+                          footer: footer,
+                        )
+                      else
+                        const SizedBox.shrink(),
                       _ModulePreview(
                         footer: footer,
                         child: const RequestBoardPage(),
                       ),
-                      if (_reservationVisited)
+                      if (_visited.contains(_Destination.reservations))
                         ReservationInboxPage(
                           service: _reservationService,
                           footer: const TransactionFooter(),
                         )
                       else
                         const SizedBox.shrink(),
-                      const PickupPage(footer: TransactionFooter()),
+                      if (_visited.contains(_Destination.pickup))
+                        PickupPage(
+                          pickupService: _pickupService,
+                          reservationService: _reservationService,
+                          footer: const TransactionFooter(),
+                        )
+                      else
+                        const SizedBox.shrink(),
                     ],
                   ),
                 ),
@@ -210,11 +316,13 @@ class _NavigationMenu extends StatelessWidget {
     required this.destinations,
     required this.selected,
     required this.onSelected,
+    required this.actions,
   });
 
   final List<_Destination> destinations;
   final _Destination selected;
   final ValueChanged<_Destination> onSelected;
+  final List<(String, VoidCallback)> actions;
 
   @override
   Widget build(BuildContext context) {
@@ -242,6 +350,14 @@ class _NavigationMenu extends StatelessWidget {
               selectedColor: colors.onPrimaryContainer,
               contentPadding: const EdgeInsets.symmetric(horizontal: 12),
               onTap: () => onSelected(destination),
+            ),
+          for (final (label, action) in actions)
+            ListTile(
+              title: Text(label),
+              titleTextStyle: theme.textTheme.labelLarge,
+              minTileHeight: 48,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+              onTap: action,
             ),
         ],
       ),

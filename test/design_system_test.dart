@@ -1,10 +1,34 @@
+import 'package:cookie_jar/cookie_jar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:food_rescue_mobile/data/food_rescue_api.dart';
 import 'package:food_rescue_mobile/main.dart';
+import 'package:food_rescue_mobile/screens/account_page.dart';
+import 'package:food_rescue_mobile/screens/supply_listing_page.dart';
 import 'package:food_rescue_mobile/theme/app_theme.dart';
 import 'package:food_rescue_mobile/widgets/status_badge.dart';
 
 void main() {
+  testWidgets('account validates email and password at mobile width', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 760);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: AccountPage(api: _PreviewApi()),
+      ),
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
+    await tester.pumpAndSettle();
+    expect(find.text('Masukkan email yang valid.'), findsOneWidget);
+    expect(find.text('Wajib diisi.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('app applies the shared theme and opens modules from the menu', (
     tester,
   ) async {
@@ -13,7 +37,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
 
-    await tester.pumpWidget(const FoodRescueApp());
+    await tester.pumpWidget(FoodRescueApp(api: _PreviewApi()));
+    await tester.pumpAndSettle();
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.theme, same(AppTheme.light));
     expect(
@@ -33,12 +58,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ListTile, 'Cari resource'));
     await tester.pumpAndSettle();
-    expect(find.text('Supply Listing'), findsOneWidget);
+    expect(find.text('Surplus ketemu manfaat.'), findsOneWidget);
     expect(find.text('Request Board'), findsNothing);
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Supply Listing'), findsNothing);
+    expect(find.text('Surplus ketemu manfaat.'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -50,18 +75,43 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
 
-    await tester.pumpWidget(const FoodRescueApp());
+    await tester.pumpWidget(FoodRescueApp(api: _PreviewApi()));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Cari resource'));
     await tester.pumpAndSettle();
 
     final footerLink = find.text('Cara kerja');
-    await tester.scrollUntilVisible(footerLink, 250);
+    final supplyScroll = find
+        .descendant(
+          of: find.byType(SupplyListingPage),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(footerLink, 250, scrollable: supplyScroll);
     await tester.pumpAndSettle();
     await tester.tap(footerLink);
     await tester.pumpAndSettle();
 
     final heading = find.text('Ketemu, sepakat, ambil.');
     expect(heading.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the guest landing banner opens registration', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 800);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(FoodRescueApp(api: _PreviewApi()));
+    await tester.pumpAndSettle();
+    final register = find.widgetWithText(FilledButton, 'Daftar gratis');
+    await tester.ensureVisible(register);
+    await tester.pumpAndSettle();
+    await tester.tap(register);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Buat akun'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -85,4 +135,14 @@ void main() {
     }
     expect(tester.takeException(), isNull);
   });
+}
+
+class _PreviewApi extends FoodRescueApi {
+  _PreviewApi() : super('http://127.0.0.1/api/v1/', CookieJar());
+
+  @override
+  Future<Json?> session() async => null;
+
+  @override
+  Future<Json> listings(Json filters) async => {'results': <Json>[]};
 }

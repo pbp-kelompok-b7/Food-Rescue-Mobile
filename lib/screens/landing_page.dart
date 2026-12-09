@@ -10,6 +10,8 @@ class LandingPage extends StatelessWidget {
     required this.howItWorksKey,
     required this.onSupply,
     required this.onRequests,
+    required this.onOffer,
+    this.onRegister,
     required this.footer,
   });
 
@@ -17,6 +19,8 @@ class LandingPage extends StatelessWidget {
   final GlobalKey howItWorksKey;
   final VoidCallback onSupply;
   final VoidCallback onRequests;
+  final VoidCallback onOffer;
+  final VoidCallback? onRegister;
   final Widget footer;
 
   @override
@@ -24,6 +28,10 @@ class LandingPage extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final type = theme.textTheme;
+    final accent = FilledButton.styleFrom(
+      backgroundColor: colors.tertiary,
+      foregroundColor: colors.onTertiary,
+    );
     final muted = type.bodyMedium?.copyWith(
       color: colors.onSurfaceVariant,
       height: 1.5,
@@ -63,6 +71,12 @@ class LandingPage extends StatelessWidget {
               FilledButton(
                 onPressed: onSupply,
                 child: const Text('Cari resource'),
+              ),
+              const SizedBox(height: AppSpacing.small),
+              FilledButton(
+                style: accent,
+                onPressed: onOffer,
+                child: const Text('Tawarkan resource'),
               ),
               const SizedBox(height: AppSpacing.large),
               Text(
@@ -170,6 +184,31 @@ class LandingPage extends StatelessWidget {
               ),
             ],
           ),
+          if (onRegister != null)
+            _Section(
+              color: colors.primaryContainer,
+              children: [
+                Text(
+                  'Punya lebih? Ada yang membutuhkan.',
+                  style: type.headlineSmall?.copyWith(
+                    color: colors.onPrimaryContainer,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.medium),
+                Text(
+                  'Satu akun untuk berbagi sekaligus menerima.',
+                  style: type.bodyMedium?.copyWith(
+                    color: colors.onPrimaryContainer,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.large),
+                FilledButton(
+                  style: accent,
+                  onPressed: onRegister,
+                  child: const Text('Daftar gratis'),
+                ),
+              ],
+            ),
           footer,
         ],
       ),
