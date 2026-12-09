@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../data/food_rescue_api.dart';
-import '../widgets/status_badge.dart';
 import 'supply_editor.dart';
 
 export 'supply_editor.dart';
@@ -27,7 +26,7 @@ class SupplyListingPage extends StatefulWidget {
 
 class _SupplyListingPageState extends State<SupplyListingPage> {
   final _search = TextEditingController();
-  final _area = TextEditingController();
+  String _area = '';
   String _term = '';
   String _mode = '';
   String _type = '';
@@ -58,7 +57,6 @@ class _SupplyListingPageState extends State<SupplyListingPage> {
   @override
   void dispose() {
     _search.dispose();
-    _area.dispose();
     super.dispose();
   }
 
@@ -70,7 +68,7 @@ class _SupplyListingPageState extends State<SupplyListingPage> {
     if (_category.isNotEmpty) 'category': _category,
     if (_suitability.isNotEmpty) 'suitability': _suitability,
     'ordering': _ordering,
-    if (_area.text.trim().isNotEmpty) 'area': _area.text.trim(),
+    if (_area.isNotEmpty) 'area': _area,
     if (_mine) 'scope': 'mine',
   });
 
@@ -119,214 +117,353 @@ class _SupplyListingPageState extends State<SupplyListingPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Text(
-          'SUPPLY / BERBAGI YANG BERARTI',
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: theme.colorScheme.primary,
-          ),
-        ),
-        const SizedBox(height: 16),
-        Text('Surplus ketemu manfaat.', style: theme.textTheme.headlineLarge),
-        const Text(
-          'Cari makanan kemasan atau bahan organik yang bisa dimanfaatkan.',
-        ),
-        const SizedBox(height: 20),
-        TextField(
-          controller: _search,
-          onSubmitted: (_) => _searchSupply(),
-          decoration: const InputDecoration(
-            labelText: 'Cari resource',
-            hintText: 'Nasi, roti, ampas kopi',
-          ),
-        ),
-        const SizedBox(height: 8),
-        FilledButton(
-          onPressed: _searchSupply,
-          child: const Text('Cari resource'),
-        ),
-        ExpansionTile(
-          tilePadding: EdgeInsets.zero,
-          title: const Text('Filter'),
-          onExpansionChanged: (expanded) {
-            if (expanded && _reference == null) {
-              setState(() => _reference = widget.api.referenceData());
-            }
-          },
+    final colors = theme.colorScheme;
+    final controlSize = const Size(44, 44);
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 580),
+        child: ListView(
+          padding: const EdgeInsets.all(20),
           children: [
+            ColoredBox(
+              color: colors.surface,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'SUPPLY  /  BERBAGI YANG BERARTI',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      fontSize: 11,
+                      color: colors.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 50),
+                  Text(
+                    'Surplus ketemu manfaat.',
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontSize: 25,
+                      height: 1.15,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Cari makanan kemasan atau bahan organik yang bisa dimanfaatkan.',
+                    style: TextStyle(color: colors.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 20),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+            Text('Cari resource', style: theme.textTheme.labelLarge),
+            const SizedBox(height: 8),
             TextField(
-              controller: _area,
-              decoration: const InputDecoration(labelText: 'Area'),
+              controller: _search,
+              onSubmitted: (_) => _searchSupply(),
+              decoration: const InputDecoration(
+                hintText: 'Nasi, roti, ampas kopi',
+                constraints: BoxConstraints(minHeight: 44),
+                contentPadding: EdgeInsets.symmetric(horizontal: 12),
+              ),
+            ),
+            const SizedBox(height: 24),
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: controlSize),
+              onPressed: _searchSupply,
+              child: const Text('Cari resource'),
             ),
             const SizedBox(height: 8),
-            DropdownButtonFormField<String>(
-              initialValue: _type,
-              decoration: const InputDecoration(labelText: 'Jenis resource'),
-              items: const [
-                DropdownMenuItem(value: '', child: Text('Semua jenis')),
-                DropdownMenuItem(
-                  value: 'PACKAGED_FOOD_SURPLUS',
-                  child: Text('Siap konsumsi'),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                minimumSize: controlSize,
+                backgroundColor: colors.surface,
+                foregroundColor: colors.onSurface,
+              ),
+              onPressed: _showFilters,
+              child: const Text('Filter'),
+            ),
+            const SizedBox(height: 8),
+            for (final label in [
+              _resourceTypes[_type]!,
+              _mode.isEmpty ? 'Donasi & jual' : _sharingModes[_mode]!,
+              if (_area.isNotEmpty) _area,
+              if (_category.isNotEmpty || _suitability.isNotEmpty)
+                'Filter lanjutan aktif',
+              if (_ordering != '-created_at') 'Batas pickup terdekat',
+            ])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  label,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colors.primary,
+                    fontWeight: FontWeight.w400,
+                  ),
                 ),
-                DropdownMenuItem(
-                  value: 'COMPOSTABLE_FOOD_WASTE',
-                  child: Text('Bahan organik'),
-                ),
-              ],
-              onChanged: (value) => setState(() {
-                _type = value ?? '';
-                _category = '';
-              }),
+              ),
+            const SizedBox(height: 16),
+            Text(
+              _mine ? 'Listing saya' : 'Pilihan untuk dimanfaatkan',
+              style: theme.textTheme.titleLarge,
             ),
-            const SizedBox(height: 8),
-            DropdownButtonFormField<String>(
-              initialValue: _mode,
-              decoration: const InputDecoration(labelText: 'Cara berbagi'),
-              items: const [
-                DropdownMenuItem(value: '', child: Text('Donasi & jual')),
-                DropdownMenuItem(value: 'DONATE', child: Text('Donasi')),
-                DropdownMenuItem(value: 'SELL', child: Text('Jual')),
-              ],
-              onChanged: (value) => _mode = value ?? '',
-            ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
             FutureBuilder<Json>(
-              future: _reference,
+              future: _future,
               builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: CircularProgressIndicator(),
+                    ),
+                  );
+                }
                 if (snapshot.hasError) {
-                  return _LoadFailure(
-                    error: snapshot.error,
-                    retry: () =>
-                        setState(() => _reference = widget.api.referenceData()),
-                  );
+                  return _LoadFailure(error: snapshot.error, retry: _load);
                 }
-                final data = snapshot.data;
-                if (data == null) {
-                  return const Padding(
-                    padding: EdgeInsets.all(8),
-                    child: LinearProgressIndicator(),
-                  );
+                final data = snapshot.data!;
+                final listings = (data['results'] as List).cast<Json>();
+                if (listings.isEmpty) {
+                  return const Text('Belum ada resource yang cocok.');
                 }
-                final categories = (data['categories'] as List)
-                    .cast<Json>()
-                    .where(
-                      (item) => _type.isEmpty || item['resource_type'] == _type,
-                    );
                 return Column(
-                  spacing: 8,
+                  spacing: 12,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _filterPicker(
-                      'Kategori',
-                      _category,
-                      categories,
-                      (value) => _category = value,
-                      key: ValueKey(_type),
-                    ),
-                    _filterPicker(
-                      'Pemanfaatan',
-                      _suitability,
-                      (data['suitabilities'] as List).cast<Json>(),
-                      (value) => _suitability = value,
-                    ),
+                    for (final listing in listings)
+                      _ListingCard(
+                        listing: listing,
+                        onTap: () => _detail(listing),
+                      ),
+                    if (data['previous'] != null || data['next'] != null)
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          TextButton(
+                            onPressed: data['previous'] == null
+                                ? null
+                                : () => _load(page: _page - 1),
+                            child: const Text('Sebelumnya'),
+                          ),
+                          Text('Halaman $_page'),
+                          TextButton(
+                            onPressed: data['next'] == null
+                                ? null
+                                : () => _load(page: _page + 1),
+                            child: const Text('Berikutnya'),
+                          ),
+                        ],
+                      ),
                   ],
                 );
               },
             ),
-            const SizedBox(height: 8),
-            DropdownButtonFormField<String>(
-              initialValue: _ordering,
-              decoration: const InputDecoration(labelText: 'Urutkan'),
-              items: const [
-                DropdownMenuItem(value: '-created_at', child: Text('Terbaru')),
-                DropdownMenuItem(
-                  value: 'available_until',
-                  child: Text('Batas pickup terdekat'),
+            const SizedBox(height: 24),
+            if (widget.user == null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text(
+                  'Masuk untuk menawarkan supply atau mengajukan reservasi.',
+                  style: TextStyle(color: colors.onSurfaceVariant),
+                ),
+              ),
+            Wrap(
+              spacing: 8,
+              children: [
+                if (widget.user != null)
+                  FilterChip(
+                    label: const Text('Listing saya'),
+                    selected: _mine,
+                    onSelected: (value) {
+                      _mine = value;
+                      _load();
+                    },
+                  ),
+                TextButton(
+                  onPressed: _edit,
+                  child: const Text('Tawarkan resource'),
                 ),
               ],
-              onChanged: (value) => _ordering = value ?? '-created_at',
-            ),
-            TextButton(
-              onPressed: _searchSupply,
-              child: const Text('Terapkan filter'),
             ),
           ],
         ),
-        Wrap(
-          spacing: 8,
-          children: [
-            if (widget.user != null)
-              FilterChip(
-                label: const Text('Listing saya'),
-                selected: _mine,
-                onSelected: (value) {
-                  _mine = value;
-                  _load();
-                },
-              ),
-            TextButton(
-              onPressed: _edit,
-              child: const Text('Tawarkan resource'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Text(
-          _mine ? 'Listing saya' : 'Pilihan untuk dimanfaatkan',
-          style: theme.textTheme.titleLarge,
-        ),
-        const SizedBox(height: 12),
-        FutureBuilder<Json>(
-          future: _future,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(24),
-                  child: CircularProgressIndicator(),
+      ),
+    );
+  }
+
+  static const _resourceTypes = {
+    '': 'Semua jenis',
+    'PACKAGED_FOOD_SURPLUS': 'Makanan kemasan',
+    'COMPOSTABLE_FOOD_WASTE': 'Bahan organik',
+  };
+
+  static const _sharingModes = {'DONATE': 'Donasi', 'SELL': 'Jual'};
+
+  Future<void> _showFilters() async {
+    var type = _type;
+    var mode = _mode;
+    var category = _category;
+    var suitability = _suitability;
+    var ordering = _ordering;
+    var area = _area;
+    final apply = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) {
+          final colors = Theme.of(context).colorScheme;
+
+          Widget option(String label, bool selected, VoidCallback select) =>
+              Semantics(
+                selected: selected,
+                child: TextButton(
+                  style: TextButton.styleFrom(
+                    backgroundColor: selected ? const Color(0xFFF0F7ED) : null,
+                    foregroundColor: colors.onSurface,
+                    alignment: Alignment.centerLeft,
+                    minimumSize: const Size.fromHeight(44),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                  ),
+                  onPressed: select,
+                  child: Text(label),
                 ),
               );
-            }
-            if (snapshot.hasError) {
-              return _LoadFailure(error: snapshot.error, retry: _load);
-            }
-            final data = snapshot.data!;
-            final listings = (data['results'] as List).cast<Json>();
-            if (listings.isEmpty) {
-              return const Text('Belum ada resource yang cocok.');
-            }
-            return Column(
-              spacing: 12,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final listing in listings)
-                  _ListingCard(listing: listing, onTap: () => _detail(listing)),
-                if (data['previous'] != null || data['next'] != null)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      TextButton(
-                        onPressed: data['previous'] == null
-                            ? null
-                            : () => _load(page: _page - 1),
-                        child: const Text('Sebelumnya'),
+
+          return Dialog(
+            backgroundColor: const Color(0xFFFFFEFA),
+            insetPadding: const EdgeInsets.all(20),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: const BorderSide(color: Color(0xFFCCD6C9)),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 310 + 40),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  spacing: 12,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Filter resource',
+                      style: Theme.of(context).textTheme.titleLarge
+                          ?.copyWith(fontSize: 20),
+                    ),
+                    const Text('Pilih jenis resource'),
+                    for (final entry in _resourceTypes.entries)
+                      option(entry.value, type == entry.key, () {
+                        update(() {
+                          if (type != entry.key) category = '';
+                          type = entry.key;
+                        });
+                      }),
+                    const Text('Cara berbagi'),
+                    for (final entry in _sharingModes.entries)
+                      option(entry.value, mode == entry.key, () {
+                        update(() => mode = mode == entry.key ? '' : entry.key);
+                      }),
+                    ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      title: const Text('Filter lanjutan'),
+                      onExpansionChanged: (expanded) {
+                        if (expanded && _reference == null) {
+                          update(() => _reference = widget.api.referenceData());
+                        }
+                      },
+                      children: [
+                        TextFormField(
+                          initialValue: area,
+                          onChanged: (value) => area = value.trim(),
+                          decoration: const InputDecoration(labelText: 'Area'),
+                        ),
+                        const SizedBox(height: 8),
+                        FutureBuilder<Json>(
+                          future: _reference,
+                          builder: (context, snapshot) {
+                            if (snapshot.hasError) {
+                              return _LoadFailure(
+                                error: snapshot.error,
+                                retry: () => update(() {
+                                  _reference = widget.api.referenceData();
+                                }),
+                              );
+                            }
+                            final data = snapshot.data;
+                            if (data == null) {
+                              return const LinearProgressIndicator();
+                            }
+                            final categories = (data['categories'] as List)
+                                .cast<Json>()
+                                .where(
+                                  (item) =>
+                                      type.isEmpty ||
+                                      item['resource_type'] == type,
+                                );
+                            return Column(
+                              spacing: 8,
+                              children: [
+                                _filterPicker(
+                                  'Kategori',
+                                  category,
+                                  categories,
+                                  (value) => category = value,
+                                  key: ValueKey(type),
+                                ),
+                                _filterPicker(
+                                  'Pemanfaatan',
+                                  suitability,
+                                  (data['suitabilities'] as List).cast<Json>(),
+                                  (value) => suitability = value,
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                        DropdownButtonFormField<String>(
+                          initialValue: ordering,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Urutkan',
+                          ),
+                          items: const [
+                            DropdownMenuItem(
+                              value: '-created_at',
+                              child: Text('Terbaru'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'available_until',
+                              child: Text('Batas pickup terdekat'),
+                            ),
+                          ],
+                          onChanged: (value) =>
+                              ordering = value ?? '-created_at',
+                        ),
+                      ],
+                    ),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(44, 44),
                       ),
-                      Text('Halaman $_page'),
-                      TextButton(
-                        onPressed: data['next'] == null
-                            ? null
-                            : () => _load(page: _page + 1),
-                        child: const Text('Berikutnya'),
-                      ),
-                    ],
-                  ),
-              ],
-            );
-          },
-        ),
-      ],
+                      onPressed: () => Navigator.pop(context, true),
+                      child: const Text('Terapkan'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
     );
+    if (!mounted || apply != true) return;
+    _type = type;
+    _mode = mode;
+    _category = category;
+    _suitability = suitability;
+    _ordering = ordering;
+    _area = area;
+    _load();
   }
 
   Widget _filterPicker(
@@ -361,71 +498,106 @@ class _ListingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final food = listing['resource_type'] == 'PACKAGED_FOOD_SURPLUS';
-    final photo = listing['image'];
+    final sale = listing['mode'] == 'SELL';
     final location = listing['location'] as Map?;
+    final suitability = (listing['suitability'] as List? ?? const []);
     return Card(
+      color: colors.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            color: food
-                ? theme.colorScheme.tertiary
-                : theme.colorScheme.primaryContainer,
+            constraints: const BoxConstraints(minHeight: 80),
+            color: food ? colors.tertiary : colors.primaryContainer,
+            padding: const EdgeInsets.all(20),
             child: _line(
               food ? 'resource' : 'compost',
               food ? 'Siap konsumsi' : 'Bahan organik',
-              padding: 16,
+              iconSize: 32,
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: food ? colors.onTertiary : colors.onPrimaryContainer,
+              ),
             ),
           ),
-          if (photo is String && photo.startsWith('http'))
+          if (_photoUrl(listing) case final String photo)
             Image.network(
               photo,
-              height: 170,
+              height: 160,
               width: double.infinity,
               fit: BoxFit.cover,
               errorBuilder: (_, _, _) => const SizedBox.shrink(),
             ),
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(20),
             child: Column(
-              spacing: 8,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: StatusBadge(
-                    label: listing['mode'] == 'SELL' ? 'Jual' : 'Donasi',
-                    tone: StatusBadgeTone.success,
-                  ),
+                _pill(
+                  context,
+                  sale ? 'Jual' : 'Donasi',
+                  icon: 'mode',
+                  background: sale
+                      ? colors.tertiaryContainer
+                      : colors.primaryContainer,
+                  foreground: sale
+                      ? colors.onTertiaryContainer
+                      : colors.onPrimaryContainer,
                 ),
                 Text(
                   listing['title'].toString(),
-                  style: theme.textTheme.titleLarge,
+                  style: theme.textTheme.titleLarge?.copyWith(fontSize: 20),
                 ),
                 Text(
-                  '${listing['quantity_available']} ${listing['unit']} tersedia',
+                  _quantity(listing),
+                  style: theme.textTheme.titleMedium?.copyWith(fontSize: 18),
                 ),
-                if (listing['mode'] == 'SELL')
+                if (sale)
                   Text('Rp ${listing['unit_price']} per ${listing['unit']}'),
-                const Divider(),
+                const Divider(height: 1),
                 _line(
                   'deadline',
-                  'Batas: ${_deadline(listing['available_until'])}',
+                  '${food ? 'Batas konsumsi' : 'Batas pickup'}: ${_deadline(listing['available_until'])}',
                 ),
                 if (location != null)
                   _line(
                     'pin',
                     (location['area'] ?? location['label']).toString(),
                   ),
-                if (food) _line('use', 'Konsumsi manusia'),
-                if (listing['condition'] != null)
-                  Text(listing['condition'].toString()),
-                OutlinedButton(
-                  onPressed: onTap,
-                  child: const Text('Lihat detail →'),
+                if (suitability.contains('HUMAN_CONSUMPTION'))
+                  _pill(
+                    context,
+                    'Konsumsi manusia',
+                    icon: 'use',
+                    background: colors.secondaryContainer,
+                    foreground: colors.onSecondaryContainer,
+                  ),
+                if (_asText(listing['condition']) case final String condition)
+                  Text(
+                    condition,
+                    style: TextStyle(color: colors.onSurfaceVariant),
+                  ),
+                const SizedBox(height: 0),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(44, 44),
+                      foregroundColor: colors.onSurface,
+                    ),
+                    onPressed: onTap,
+                    child: const Text('Lihat detail →'),
+                  ),
                 ),
               ],
             ),
@@ -436,23 +608,94 @@ class _ListingCard extends StatelessWidget {
   }
 }
 
-Widget _line(String icon, String text, {double padding = 0}) => Padding(
-  padding: EdgeInsets.all(padding),
-  child: Row(
-    children: [
-      SvgPicture.asset('assets/design/$icon.svg', width: 18, height: 18),
-      const SizedBox(width: 8),
-      Expanded(child: Text(text)),
-    ],
+String? _asText(dynamic value) =>
+    value is String && value.trim().isNotEmpty ? value : null;
+
+String? _photoUrl(Json listing) {
+  final photo = _asText(listing['image']);
+  final uri = photo == null ? null : Uri.tryParse(photo);
+  return uri != null && (uri.scheme == 'http' || uri.scheme == 'https')
+      ? photo
+      : null;
+}
+
+String _quantity(Json listing) {
+  final amount = listing['quantity_available'].toString();
+  final quantity = amount.contains('.')
+      ? amount
+            .replaceFirst(RegExp(r'0+$'), '')
+            .replaceFirst(RegExp(r'[.]$'), '')
+      : amount;
+  return '$quantity ${listing['unit']} tersedia';
+}
+
+Widget _pill(
+  BuildContext context,
+  String text, {
+  String? icon,
+  required Color background,
+  required Color foreground,
+}) => DecoratedBox(
+  decoration: BoxDecoration(
+    color: background,
+    borderRadius: BorderRadius.circular(icon == null ? 14 : 8),
   ),
+  child: Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 4,
+      children: [
+        if (icon != null)
+          SvgPicture.asset('assets/design/$icon.svg', width: 16, height: 16),
+        Text(
+          text,
+          style: Theme.of(context).textTheme.labelSmall
+              ?.copyWith(color: foreground),
+        ),
+      ],
+    ),
+  ),
+);
+
+Widget _line(
+  String icon,
+  String text, {
+  double iconSize = 16,
+  TextStyle? style,
+}) => Row(
+  spacing: 8,
+  children: [
+    SvgPicture.asset(
+      'assets/design/$icon.svg',
+      width: iconSize,
+      height: iconSize,
+    ),
+    Expanded(child: Text(text, style: style)),
+  ],
 );
 
 String _deadline(dynamic value) {
   final parsed = DateTime.tryParse(value.toString());
   if (parsed == null) return '—';
   final local = parsed.toLocal();
-  String two(int number) => number.toString().padLeft(2, '0');
-  return '${two(local.day)}/${two(local.month)}/${local.year}, ${two(local.hour)}:${two(local.minute)}';
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
+  ];
+  final hour = local.hour.toString().padLeft(2, '0');
+  final minute = local.minute.toString().padLeft(2, '0');
+  return '${local.day} ${months[local.month - 1]}, $hour.$minute';
 }
 
 class _LoadFailure extends StatelessWidget {
@@ -554,7 +797,14 @@ class _SupplyDetailState extends State<SupplyDetailPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Detail supply')),
+    backgroundColor: const Color(0xFFFBFAF7),
+    appBar: AppBar(
+      automaticallyImplyLeading: false,
+      title: Text(
+        'food rescue',
+        style: TextStyle(color: Theme.of(context).colorScheme.primary),
+      ),
+    ),
     body: SafeArea(
       child: FutureBuilder<Json>(
         future: _future,
@@ -575,93 +825,249 @@ class _SupplyDetailState extends State<SupplyDetailPage> {
                   _user?['id']?.toString() &&
               _user != null;
           final open = listing['status'] == 'AVAILABLE';
-          return ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              Text(
-                'SUPPLY / DETAIL',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.primary,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                listing['title'].toString(),
-                style: theme.textTheme.headlineLarge,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                '${listing['quantity_available']} ${listing['unit']} tersedia · ${listing['mode'] == 'SELL' ? 'Rp ${listing['unit_price']}' : 'Donasi'}',
-              ),
-              const SizedBox(height: 12),
-              Text(listing['description'].toString()),
-              const Divider(height: 32),
-              Text('Kondisi dan pickup', style: theme.textTheme.titleLarge),
-              Text(listing['condition'].toString()),
-              if (location != null)
-                _line(
-                  'pin',
-                  (location['label'] ?? location['area']).toString(),
-                ),
-              _line('deadline', _deadline(listing['available_until'])),
-              for (final key in [
-                'storage_notes',
-                'allergen_notes',
-                'packaging_status',
-              ])
-                if (listing[key] != null) Text(listing[key].toString()),
-              const SizedBox(height: 20),
-              if (owner) ...[
-                if (open)
-                  FilledButton(
-                    onPressed: _working
-                        ? null
-                        : () async {
-                            final saved = await Navigator.push<Json>(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => SupplyEditor(
-                                  api: widget.api,
-                                  existing: listing,
-                                ),
-                              ),
-                            );
-                            if (mounted && saved != null) _reload();
-                          },
-                    child: const Text('Edit listing'),
+          final colors = theme.colorScheme;
+          final sale = listing['mode'] == 'SELL';
+          final food = listing['resource_type'] == 'PACKAGED_FOOD_SURPLUS';
+          final title = listing['title'].toString();
+          final photo = _photoUrl(listing);
+          final status = switch (listing['status']) {
+            'AVAILABLE' => 'TERSEDIA',
+            'CLOSED' => 'DITUTUP',
+            'EXPIRED' => 'KEDALUWARSA',
+            'ARCHIVED' => 'DIARSIPKAN',
+            _ => 'TIDAK TERSEDIA',
+          };
+          const panel = Color(0xFFE8F2E8);
+          final muted = TextStyle(color: colors.onSurfaceVariant);
+          return Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 580),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('← Kembali'),
+                    ),
                   ),
-                if (open)
-                  OutlinedButton(
-                    onPressed: _working ? null : () => _manage(delete: false),
-                    child: const Text('Tutup listing'),
+                  const SizedBox(height: 20),
+                  Text(
+                    'SUPPLY / DETAIL',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      fontSize: 11,
+                      color: colors.primary,
+                    ),
                   ),
-                TextButton(
-                  onPressed: _working ? null : () => _manage(delete: true),
-                  child: const Text('Hapus atau arsipkan'),
-                ),
-              ] else if (open)
-                FilledButton(
-                  onPressed: () async {
-                    final user = _user ?? await widget.onLogin();
-                    if (!context.mounted || user == null) return;
-                    if (_user == null) setState(() => _user = user);
-                    if ((listing['owner'] as Map?)?['id']?.toString() ==
-                        user['id']?.toString()) {
-                      return;
-                    }
-                    Navigator.pop(context);
-                    widget.onClaim();
-                  },
-                  child: Text(
-                    _user == null
-                        ? 'Masuk untuk ajukan klaim'
-                        : 'Buka reservasi',
+                  const SizedBox(height: 6),
+                  Text(
+                    title,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontSize: 22,
+                    ),
                   ),
-                ),
-            ],
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _pill(
+                        context,
+                        sale ? 'JUAL' : 'DONASI',
+                        background: panel,
+                        foreground: colors.primary,
+                      ),
+                      _pill(
+                        context,
+                        status,
+                        background: panel,
+                        foreground: colors.primary,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: photo != null
+                        ? Image.network(
+                            photo,
+                            fit: BoxFit.cover,
+                            width: double.infinity,
+                            height: 210,
+                            errorBuilder: (_, _, _) =>
+                                _emptyPhoto(context, title),
+                          )
+                        : _emptyPhoto(context, title),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    _quantity(listing),
+                    style: theme.textTheme.titleLarge?.copyWith(fontSize: 20),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    sale
+                        ? 'Rp ${listing['unit_price']} / ${listing['unit']}'
+                        : 'Siap dibagikan',
+                    style: muted,
+                  ),
+                  const SizedBox(height: 16),
+                  if (owner) ...[
+                    if (open)
+                      FilledButton(
+                        onPressed: _working
+                            ? null
+                            : () async {
+                                final saved = await Navigator.push<Json>(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => SupplyEditor(
+                                      api: widget.api,
+                                      existing: listing,
+                                    ),
+                                  ),
+                                );
+                                if (mounted && saved != null) _reload();
+                              },
+                        child: const Text('Edit listing'),
+                      ),
+                    if (open)
+                      OutlinedButton(
+                        onPressed: _working
+                            ? null
+                            : () => _manage(delete: false),
+                        child: const Text('Tutup listing'),
+                      ),
+                    TextButton(
+                      onPressed: _working ? null : () => _manage(delete: true),
+                      child: const Text('Hapus atau arsipkan'),
+                    ),
+                  ] else if (open)
+                    FilledButton(
+                      onPressed: () async {
+                        final user = _user ?? await widget.onLogin();
+                        if (!context.mounted || user == null) return;
+                        if (_user == null) setState(() => _user = user);
+                        if ((listing['owner'] as Map?)?['id']?.toString() ==
+                            user['id']?.toString()) {
+                          return;
+                        }
+                        Navigator.pop(context);
+                        widget.onClaim();
+                      },
+                      child: Text(
+                        _user == null
+                            ? 'Masuk untuk ajukan klaim'
+                            : 'Ajukan permintaan',
+                      ),
+                    ),
+                  const SizedBox(height: 32),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: panel,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Align(
+                        alignment: Alignment.topLeft,
+                        child: Text(
+                          food
+                              ? 'Periksa detail dan batas konsumsi.'
+                              : 'Periksa detail dan batas pickup.',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+                  Text('Tentang resource', style: theme.textTheme.titleLarge),
+                  const SizedBox(height: 6),
+                  Text(listing['description'].toString(), style: muted),
+                  const SizedBox(height: 32),
+                  Text(
+                    'Kondisi & informasi',
+                    style: theme.textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 8),
+                  for (final (label, value) in [
+                    (
+                      food ? 'Batas konsumsi' : 'Batas pickup',
+                      _deadline(listing['available_until']),
+                    ),
+                    ('Penyimpanan', _asText(listing['storage_notes'])),
+                    ('Kondisi', _asText(listing['condition'])),
+                    ('Alergen', _asText(listing['allergen_notes'])),
+                    ('Kemasan', _asText(listing['packaging_status'])),
+                  ])
+                    if (value != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          spacing: 8,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(flex: 2, child: Text(label, style: muted)),
+                            Expanded(flex: 3, child: Text(value)),
+                          ],
+                        ),
+                      ),
+                  if (location != null) ...[
+                    const SizedBox(height: 32),
+                    Text('Lokasi pickup', style: theme.textTheme.titleLarge),
+                    const SizedBox(height: 8),
+                    Text((location['area'] ?? location['label']).toString()),
+                    if (!owner)
+                      Text(
+                        'Alamat lengkap dibagikan setelah permintaan diterima.',
+                        style: muted,
+                      ),
+                  ],
+                ],
+              ),
+            ),
           );
         },
       ),
+    ),
+  );
+}
+
+Widget _emptyPhoto(BuildContext context, String title) {
+  final theme = Theme.of(context);
+  return Container(
+    color: const Color(0xFFE8F2E8),
+    constraints: const BoxConstraints(minHeight: 210),
+    padding: const EdgeInsets.all(24),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          title,
+          style: theme.textTheme.headlineSmall?.copyWith(
+            color: theme.colorScheme.primary,
+          ),
+        ),
+        const SizedBox(height: 20),
+        Center(
+          child: CircleAvatar(
+            radius: 24,
+            backgroundColor: theme.colorScheme.surface,
+            child: SvgPicture.asset('assets/design/image-placeholder.svg'),
+          ),
+        ),
+        const SizedBox(height: 8),
+        const Text('Belum ada foto', textAlign: TextAlign.center),
+        Text(
+          'Pemilik belum menambahkan foto untuk resource ini.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+        ),
+      ],
     ),
   );
 }

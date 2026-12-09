@@ -127,11 +127,31 @@ class FoodRescueApi {
   Future<Json> updateProfile(Json data) async =>
       await _write('users/me/', 'PATCH', data) as Json;
 
-  Future<Json> listings(Json filters) async =>
-      await _request('listings/', query: filters) as Json;
+  Future<Json> listings(Json filters) async {
+    final data = await _request('listings/', query: filters) as Json;
+    for (final listing in (data['results'] as List).cast<Json>()) {
+      _resolveListingPhoto(listing);
+    }
+    return data;
+  }
 
-  Future<Json> listing(String id) async =>
-      await _request('listings/$id/') as Json;
+  Future<Json> listing(String id) async {
+    final data = await _request('listings/$id/') as Json;
+    _resolveListingPhoto(data);
+    return data;
+  }
+
+  void _resolveListingPhoto(Json listing) {
+    final image = listing['image'];
+    if (image is String && image.isNotEmpty) {
+      final uri = Uri.tryParse(image);
+      if (uri != null && !uri.hasScheme) {
+        listing['image'] = Uri.parse(_client.options.baseUrl)
+            .resolveUri(uri)
+            .toString();
+      }
+    }
+  }
 
   Future<Json> saveListing(Json data, {String? id}) async => await _write(
     id == null ? 'listings/' : 'listings/$id/',
