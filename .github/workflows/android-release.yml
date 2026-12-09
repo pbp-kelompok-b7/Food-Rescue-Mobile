@@ -74,7 +74,7 @@ jobs:
           test -n "$signer"
           output="$("$signer" verify --print-certs build/app/outputs/flutter-apk/app-release.apk)"
           printf '%s\n' "$output"
-          echo "$output" | grep -iF "Signer #1 certificate SHA-1 digest: f94c913740e9b423013b9f15f9925eb451ff933d"
+          grep -ixE '(Signer #1|V2 Signer:) certificate SHA-1 digest: f94c913740e9b423013b9f15f9925eb451ff933d' <<< "$output"
       - name: Remove temporary signing material
         if: always()
         run: rm -f "$RUNNER_TEMP/food-rescue.jks"
