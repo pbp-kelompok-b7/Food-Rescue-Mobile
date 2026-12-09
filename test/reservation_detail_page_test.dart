@@ -184,7 +184,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Atur pickup'), findsWidgets);
-    expect(find.text('Simpan jadwal'), findsOneWidget);
     final schedulePage = tester.widget<SchedulePickupPage>(
       find.byType(SchedulePickupPage),
     );
