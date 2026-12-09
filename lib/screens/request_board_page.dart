@@ -203,7 +203,9 @@ class RequestBoardPageState extends State<RequestBoardPage> {
 
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: requestMobileWidth),
+        constraints: BoxConstraints(
+          maxWidth: widget.mine ? requestMobileWidth : 480,
+        ),
         child: FutureBuilder<RequestPage>(
           future: _requests,
           builder: (context, snapshot) {
@@ -247,49 +249,46 @@ class RequestBoardPageState extends State<RequestBoardPage> {
                 40,
               ),
               children: [
-                ColoredBox(
-                  color: widget.mine ? Colors.transparent : colors.surface,
-                  child: Padding(
-                    padding: const EdgeInsets.only(
-                      bottom: AppSpacing.extraLarge,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.mine
+                          ? 'DASHBOARD / REQUEST SAYA'
+                          : 'REQUEST / SALING MEMBANTU',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 11,
+                        color: colors.primary,
+                      ),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.mine
-                              ? 'DASHBOARD / REQUEST SAYA'
-                              : 'REQUEST / SALING MEMBANTU',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            fontSize: 11,
-                            color: colors.primary,
-                          ),
-                        ),
-                        SizedBox(height: widget.mine ? AppSpacing.medium : 54),
-                        Text(
-                          widget.mine
-                              ? 'Request saya'
-                              : 'Yang kamu punya, mereka butuhkan.',
-                          style: theme.textTheme.headlineMedium?.copyWith(
-                            fontSize: 25,
-                            height: 1.24,
-                            color: colors.onSurface,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.extraSmall),
-                        Text(
-                          widget.mine
-                              ? 'Kelola kebutuhan dan lihat histori semua status, termasuk request yang diarsipkan.'
-                              : 'Lihat kebutuhan pangan dan bahan organik di sekitarmu.',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: colors.onSurfaceVariant,
-                            fontSize: 14,
-                            height: 1.35,
-                          ),
-                        ),
-                      ],
+                    SizedBox(height: widget.mine ? AppSpacing.medium : 50),
+                    Text(
+                      widget.mine
+                          ? 'Request saya'
+                          : 'Yang kamu punya, mereka butuhkan.',
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        fontSize: 25,
+                        height: 1.24,
+                        color: colors.onSurface,
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: AppSpacing.extraSmall),
+                    Text(
+                      widget.mine
+                          ? 'Kelola kebutuhan dan lihat histori semua status, termasuk request yang diarsipkan.'
+                          : 'Lihat kebutuhan pangan dan bahan organik di sekitarmu.',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                        fontSize: 14,
+                        height: 1.35,
+                      ),
+                    ),
+                    SizedBox(
+                      height: widget.mine
+                          ? AppSpacing.extraLarge
+                          : AppSpacing.pageInset,
+                    ),
+                  ],
                 ),
                 const SizedBox(height: AppSpacing.extraLarge),
                 _searchControls(snapshot.hasData),

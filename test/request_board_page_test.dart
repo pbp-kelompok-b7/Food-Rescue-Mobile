@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -458,7 +459,7 @@ void main() {
     expect(find.text('Ditutup'), findsNWidgets(2));
   });
 
-  for (final width in [390.0, 1280.0]) {
+  for (final width in [390.0, 480.0, 1280.0]) {
     testWidgets('uses one mobile column with a ${width.toInt()} px viewport', (
       tester,
     ) async {
@@ -493,9 +494,10 @@ void main() {
         find.widgetWithText(OutlinedButton, 'Filter'),
       );
 
+      final contentWidth = min(width, 480.0) - 40;
       for (final control in [create, search, submit, filter]) {
         expect(control.center.dx, width / 2);
-        expect(control.width, 350);
+        expect(control.width, contentWidth);
         expect(control.height, 44);
       }
       expect(submit.top - search.bottom, 24);
@@ -508,7 +510,7 @@ void main() {
       expect(find.text('Request Saya'), findsNothing);
       final firstCard = tester.getRect(find.byKey(const ValueKey(10)));
       final secondCard = tester.getRect(find.byKey(const ValueKey(11)));
-      expect(firstCard.width, 350);
+      expect(firstCard.width, contentWidth);
       expect(secondCard.left, firstCard.left);
       expect(secondCard.top, greaterThan(firstCard.bottom));
     });
