@@ -14,7 +14,7 @@ class ApiFailure implements Exception {
 }
 
 class FoodRescueApi {
-  FoodRescueApi(String baseUrl, CookieJar? cookies, {Dio? client})
+  FoodRescueApi(String baseUrl, this.cookieJar, {Dio? client})
     : _client = client ?? Dio() {
     _client.options
       ..baseUrl = '${baseUrl.replaceFirst(RegExp(r'/+$'), '')}/'
@@ -23,8 +23,8 @@ class FoodRescueApi {
       ..headers = {'Accept': 'application/json'}
       ..followRedirects = false
       ..validateStatus = (_) => true;
-    if (!kIsWeb && cookies != null) {
-      _client.interceptors.add(CookieManager(cookies));
+    if (!kIsWeb && cookieJar != null) {
+      _client.interceptors.add(CookieManager(cookieJar!));
     }
   }
 
@@ -36,6 +36,9 @@ class FoodRescueApi {
   );
 
   final Dio _client;
+  final CookieJar? cookieJar;
+
+  String get baseUrl => _client.options.baseUrl;
 
   Future<dynamic> _request(
     String path, {

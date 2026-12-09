@@ -13,12 +13,14 @@ class SupplyListingPage extends StatefulWidget {
     required this.user,
     required this.onLogin,
     required this.onClaim,
+    this.footer,
   });
 
   final FoodRescueApi api;
   final Json? user;
   final Future<Json?> Function() onLogin;
   final VoidCallback onClaim;
+  final Widget? footer;
 
   @override
   State<SupplyListingPage> createState() => _SupplyListingPageState();
@@ -344,6 +346,7 @@ class _SupplyListingPageState extends State<SupplyListingPage> {
                 ),
               ],
             ),
+            ?widget.footer,
           ],
         ),
       ),

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:food_rescue_mobile/data/food_rescue_api.dart';
 import 'package:food_rescue_mobile/main.dart';
 import 'package:food_rescue_mobile/screens/account_page.dart';
+import 'package:food_rescue_mobile/screens/supply_listing_page.dart';
 import 'package:food_rescue_mobile/theme/app_theme.dart';
 import 'package:food_rescue_mobile/widgets/status_badge.dart';
 
@@ -28,7 +29,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('app applies the shared theme and keeps four-tab navigation', (
+  testWidgets('app applies the shared theme and opens modules from the menu', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -44,17 +45,73 @@ void main() {
       find.text('Makanan berlebih? Bagikan, jangan buang.'),
       findsOneWidget,
     );
-    await tester.tap(find.text('Cari resource'));
+    expect(find.byType(NavigationBar), findsNothing);
+
+    await tester.tap(find.byTooltip('Buka navigasi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Papan request'));
+    await tester.pumpAndSettle();
+    expect(find.text('Request Board'), findsOneWidget);
+    expect(find.byTooltip('Tutup navigasi'), findsNothing);
+
+    await tester.tap(find.byTooltip('Buka navigasi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Cari resource'));
     await tester.pumpAndSettle();
     expect(find.text('Surplus ketemu manfaat.'), findsOneWidget);
+    expect(find.text('Request Board'), findsNothing);
 
-    await tester.tap(find.text('Request'));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(
-      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-      1,
-    );
     expect(find.text('Surplus ketemu manfaat.'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('footer returns to the how-it-works section from a module', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 800);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(FoodRescueApp(api: _PreviewApi()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Cari resource'));
+    await tester.pumpAndSettle();
+
+    final footerLink = find.text('Cara kerja');
+    final supplyScroll = find
+        .descendant(
+          of: find.byType(SupplyListingPage),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(footerLink, 250, scrollable: supplyScroll);
+    await tester.pumpAndSettle();
+    await tester.tap(footerLink);
+    await tester.pumpAndSettle();
+
+    final heading = find.text('Ketemu, sepakat, ambil.');
+    expect(heading.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the guest landing banner opens registration', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 800);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(FoodRescueApp(api: _PreviewApi()));
+    await tester.pumpAndSettle();
+    final register = find.widgetWithText(FilledButton, 'Daftar gratis');
+    await tester.ensureVisible(register);
+    await tester.pumpAndSettle();
+    await tester.tap(register);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Buat akun'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

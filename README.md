@@ -20,6 +20,74 @@ User dapat membuat _supply listing_ untuk DONATE atau SELL, user lain dapat mene
 
 Food Rescue Mobile dikembangkan menggunakan Flutter sebagai versi mobile dari situs web Food Rescue pada Proyek Tengah Semester. Aplikasi mobile terhubung dengan backend Django yang sama melalui web service Django REST Framework.
 
+## Setup Lokal
+
+Prasyarat: Git, Flutter **3.47.x**, dan Dart **3.13.7** atau versi yang sesuai dengan `environment.sdk` di `pubspec.yaml`. Untuk menjalankan di emulator Android, pasang Android Studio beserta Android SDK. Aktifkan USB debugging jika menggunakan perangkat fisik.
+
+1. Clone repository dan masuk ke folder aplikasi Flutter. Jika repository sudah tersedia, langsung masuk ke folder tersebut.
+
+   ```powershell
+   git clone https://github.com/pbp-kelompok-b7/Food-Rescue-Mobile.git
+   cd Food-Rescue-Mobile
+   ```
+
+2. Pastikan Flutter terpasang dan toolchain-nya sehat.
+
+   ```powershell
+   flutter --version
+   flutter doctor
+   ```
+
+   Selesaikan item yang ditandai `flutter doctor` sebelum melanjutkan, terutama Android toolchain dan license (`flutter doctor --android-licenses`).
+
+3. Install dependency sesuai lockfile.
+
+   ```powershell
+   flutter pub get
+   ```
+
+4. Siapkan target run: jalankan emulator Android dari Android Studio atau hubungkan perangkat fisik, lalu pastikan terdeteksi.
+
+   ```powershell
+   flutter devices
+   ```
+
+5. Jalankan aplikasi. Lihat [Konfigurasi API](#konfigurasi-api) untuk mengarahkan aplikasi ke backend.
+
+   ```powershell
+   flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
+   ```
+
+Beranda dan menu dapat dibuka tanpa backend. Untuk login dan memuat data modul, jalankan backend Django pada port 8000 sesuai [README backend](https://github.com/pbp-kelompok-b7/Food-Rescue-Be#readme).
+
+## Konfigurasi API
+
+Aplikasi mengambil dan mengirim data melalui web service Django REST Framework di `/api/v1/`. Base URL dibaca dari `--dart-define` saat compile/run sehingga tidak ada URL yang di-hardcode dan setiap anggota dapat mengarahkan ke backend lokal atau PWS tanpa mengubah kode.
+
+| Variable | Default | Penggunaan |
+| --- | --- | --- |
+| `API_BASE_URL` | Android: `http://10.0.2.2:8000/api/v1/`. Web: `http://localhost:8017/api/v1/`. | Base URL web service yang dipakai aplikasi. |
+
+Pilih nilai `API_BASE_URL` sesuai target run:
+
+| Target | Nilai `API_BASE_URL` |
+| --- | --- |
+| Emulator Android (akses `localhost` host) | `http://10.0.2.2:8000/api/v1` |
+| iOS Simulator | `http://127.0.0.1:8000/api/v1` |
+| Flutter Web di mesin yang sama | `http://localhost:8000/api/v1` jika Django berjalan pada port 8000 |
+| Perangkat fisik satu jaringan dengan backend | `http://<IP-LAN-mesin-backend>:8000/api/v1` |
+| Backend PWS (production) | `https://<domain-pws-kelompok>/api/v1` |
+
+Contoh menjalankan dengan backend lokal dari emulator Android:
+
+```powershell
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
+```
+
+Emulator Android memetakan `10.0.2.2` ke `localhost` mesin host, jadi gunakan alamat tersebut, bukan `127.0.0.1`, saat backend berjalan di komputer yang sama. Jalankan backend Django terpisah pada port 8000 sesuai README backend. Untuk perangkat fisik, backend dan perangkat harus berada pada jaringan yang sama dan backend harus mengizinkan host/IP tersebut pada `DJANGO_ALLOWED_HOSTS`.
+
+Autentikasi mengikuti session Django dari Proyek Tengah Semester; request mutasi menyertakan cookie session dan header CSRF sesuai kesepakatan dengan backend. Jangan menaruh secret, password, atau token di dalam kode aplikasi karena seluruh isi APK dapat dibongkar.
+
 ## Problem & Solution
 
 _Packaged food surplus_ dan _compostable food waste_ sering tidak tersalurkan karena pemilik tidak mengetahui pihak yang dapat memanfaatkannya. Akibatnya, makanan layak konsumsi maupun sisa pangan yang masih berguna berakhir menjadi _waste_.
@@ -207,6 +275,38 @@ flutter run -d chrome --web-hostname localhost --web-port 5173 --dart-define=API
 
 Sesuaikan port API dengan proses Django lokal. Login email tersedia di Chrome
 dan browser menyimpan cookie session.
+
+## Struktur Proyek
+
+```text
+lib/
+  main.dart            # Entry point aplikasi dan MaterialApp
+  screens/
+    home_page.dart         # Beranda dan menu navigasi antarmodul
+    account_page.dart
+    supply_listing_page.dart
+    request_board_page.dart
+    reservations/
+    pickups/
+android/               # Project host Android untuk build dan APK
+pubspec.yaml           # Metadata, SDK constraint, dan dependency
+```
+
+Halaman modul tersedia di `lib/screens/` dan dapat dibuka dari menu hamburger pada header.
+
+## Pemeriksaan & Build
+
+```powershell
+flutter analyze
+flutter test
+flutter build apk --release --dart-define=API_BASE_URL=https://<domain-pws-kelompok>/api/v1
+```
+
+`flutter analyze` menjalankan analisis statis sesuai `analysis_options.yaml`. `flutter test` menjalankan unit/widget test. `flutter build apk --release` menghasilkan APK di `build/app/outputs/flutter-apk/app-release.apk`. Gunakan nilai `API_BASE_URL` yang mengarah ke backend PWS untuk APK yang didistribusikan agar aplikasi terhubung ke data production, bukan backend lokal.
+
+## Deployment APK
+
+APK rilis diunggah sebagai Release di repository GitHub kelompok dan di platform Bitrise, sesuai ketentuan tugas. Build release memakai logo aplikasi kelompok. Saat build untuk distribusi, set `API_BASE_URL` ke domain PWS agar aplikasi yang dipasang pengguna langsung terhubung ke backend production.
 
 ## Scope & Safety Notes
 

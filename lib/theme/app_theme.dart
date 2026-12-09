@@ -6,7 +6,8 @@ abstract final class AppTheme {
   static const _canvas = Color(0xFFF6F7F7);
   static const _border = Color(0xFFDDE3DE);
   static const _muted = Color(0xFF56615A);
-  static const _organic = Color(0xFFF0F9F1);
+  static const organic = Color(0xFFF0F9F1);
+  static const harvest = Color(0xFFFFF8EB);
   static const _tapHeight = 48.0;
 
   static const _colors = ColorScheme.light(
@@ -76,8 +77,16 @@ abstract final class AppTheme {
         fontWeight: FontWeight.w700,
         fontVariations: const [FontVariation.weight(700)],
       ),
-      bodyLarge: text.bodyLarge?.copyWith(fontSize: 16, height: 1.5),
-      bodyMedium: text.bodyMedium?.copyWith(fontSize: 14, height: 1.43),
+      bodyLarge: text.bodyLarge?.copyWith(
+        fontSize: 16,
+        height: 1.5,
+        letterSpacing: 0,
+      ),
+      bodyMedium: text.bodyMedium?.copyWith(
+        fontSize: 14,
+        height: 1.5,
+        letterSpacing: 0,
+      ),
       labelLarge: text.labelLarge?.merge(_buttonText),
       labelSmall: text.labelSmall?.copyWith(
         fontSize: 12,
@@ -173,7 +182,7 @@ abstract final class AppTheme {
         ),
       ),
       dividerTheme: const DividerThemeData(color: _border),
-      focusColor: _organic,
+      focusColor: organic,
     );
   }
 
