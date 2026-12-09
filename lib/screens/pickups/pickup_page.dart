@@ -11,17 +11,23 @@ class PickupPage extends StatelessWidget {
     this.pickupService,
     this.reservationService,
     this.footer,
+    this.onNavigate,
+    this.onAccount,
   });
 
   final PickupService? pickupService;
   final ReservationService? reservationService;
 
   final Widget? footer;
+  final ValueChanged<String>? onNavigate;
+  final VoidCallback? onAccount;
 
   @override
   Widget build(BuildContext context) => PickupListPage(
     pickupService: pickupService,
     reservationService: reservationService,
     footer: footer,
+    onNavigate: onNavigate,
+    onAccount: onAccount,
   );
 }
