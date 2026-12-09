@@ -10,6 +10,8 @@ import '../theme/app_spacing.dart';
 import '../widgets/mobile_app_footer.dart';
 import '../widgets/mobile_app_header.dart';
 import 'account_page.dart';
+import 'dashboard_page.dart';
+import 'requests/request_form_page.dart';
 import 'landing_page.dart';
 import 'pickups/pickup_page.dart';
 import 'request_board_page.dart';
@@ -22,7 +24,8 @@ enum _Destination {
   supply('Cari resource'),
   requests('Papan request'),
   reservations('Reservasi'),
-  pickup('Pickup');
+  pickup('Pickup'),
+  dashboard('Dashboard');
 
   const _Destination(this.label);
   final String label;
@@ -116,6 +119,7 @@ class _HomePageState extends State<HomePage> {
     bool register = false,
     bool signIn = false,
   }) async {
+    final wasGuest = _user == null;
     setState(() => _menu = null);
     final user = await Navigator.of(context).push<Json>(
       MaterialPageRoute(
@@ -123,10 +127,25 @@ class _HomePageState extends State<HomePage> {
           api: widget.api,
           user: signIn ? null : _user,
           register: register,
+          header: _routeHeader,
+          footer: _footer,
+          onDashboard: () {
+            Navigator.of(context).pop();
+            _open(_Destination.dashboard);
+          },
+          onLogout: () async {
+            await _logout();
+            if (mounted && _user == null) {
+              Navigator.of(context).popUntil((route) => route.isFirst);
+            }
+          },
         ),
       ),
     );
-    if (mounted && user != null) _setUser(user);
+    if (mounted && user != null) {
+      _setUser(user);
+      if (wasGuest) _open(_Destination.dashboard);
+    }
     return signIn ? user : _user;
   }
 
@@ -167,7 +186,13 @@ class _HomePageState extends State<HomePage> {
     final user = _user ?? await _openAccount();
     if (!mounted || user == null) return;
     final listing = await Navigator.of(context).push<Json>(
-      MaterialPageRoute(builder: (_) => SupplyEditor(api: widget.api)),
+      MaterialPageRoute(
+        builder: (_) => SupplyEditor(
+          api: widget.api,
+          header: _routeHeader,
+          footer: _footer,
+        ),
+      ),
     );
     if (!mounted || listing == null) return;
     _supplyRevision++;
@@ -180,6 +205,8 @@ class _HomePageState extends State<HomePage> {
           user: _user,
           onLogin: _openAccount,
           onClaim: _claimListing,
+          header: _routeHeader,
+          footer: _footer,
         ),
       ),
     );
@@ -206,7 +233,13 @@ class _HomePageState extends State<HomePage> {
     setState(() => _menu = _menu == menu ? null : menu);
   }
 
-  void _open(_Destination destination) {
+  void _open(_Destination destination) async {
+    if ((_activityDestinations.contains(destination) ||
+            destination == _Destination.dashboard) &&
+        _user == null) {
+      final user = await _openAccount(signIn: true);
+      if (!mounted || user == null) return;
+    }
     setState(() {
       _destination = destination;
       _menu = null;
@@ -229,17 +262,72 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
+  Future<void> _createRequest() async {
+    final user = _user ?? await _openAccount(signIn: true);
+    if (!mounted || user == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => RequestFormPage(service: _requestService),
+      ),
+    );
+  }
+
+  void _fromRoute(VoidCallback action) {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    action();
+  }
+
+  PreferredSizeWidget get _routeHeader => AppBar(
+    title: TextButton(
+      onPressed: () => _fromRoute(_openHome),
+      child: const Text('food rescue'),
+    ),
+    actions: [
+      if (_user != null)
+        IconButton(
+          tooltip: 'Akun saya',
+          onPressed: () => _fromRoute(() => _open(_Destination.dashboard)),
+          icon: const Icon(Icons.account_circle_outlined),
+        ),
+      PopupMenuButton<VoidCallback>(
+        tooltip: 'Buka navigasi',
+        icon: const Icon(Icons.menu),
+        onSelected: (action) => _fromRoute(action),
+        itemBuilder: (_) => [
+          PopupMenuItem(value: _openHome, child: const Text('Beranda')),
+          PopupMenuItem(
+            value: () => _open(_Destination.supply),
+            child: const Text('Cari resource'),
+          ),
+          PopupMenuItem(
+            value: () => _open(_Destination.requests),
+            child: const Text('Papan request'),
+          ),
+          PopupMenuItem(
+            value: () => _open(_Destination.dashboard),
+            child: const Text('Dashboard'),
+          ),
+        ],
+      ),
+    ],
+  );
+
+  MobileAppFooter get _footer => MobileAppFooter(
+    onHome: () => _fromRoute(_openHome),
+    onSupply: () => _fromRoute(() => _open(_Destination.supply)),
+    onRequests: () => _fromRoute(() => _open(_Destination.requests)),
+    onHowItWorks: () => _fromRoute(_openHowItWorks),
+    onReservations: () => _fromRoute(() => _open(_Destination.reservations)),
+    onPickup: () => _fromRoute(() => _open(_Destination.pickup)),
+    onOffer: () => _fromRoute(_offerSupply),
+    onCreateRequest: () => _fromRoute(_createRequest),
+    onLogin: () => _fromRoute(() => _openAccount(signIn: true)),
+    onRegister: () => _fromRoute(() => _openAccount(register: true)),
+  );
+
   @override
   Widget build(BuildContext context) {
-    final footer = MobileAppFooter(
-      onHome: _openHome,
-      onSupply: () => _open(_Destination.supply),
-      onRequests: () => _open(_Destination.requests),
-      onHowItWorks: _openHowItWorks,
-      onReservations: () => _open(_Destination.reservations),
-      onPickup: () => _open(_Destination.pickup),
-    );
-
+    final footer = _footer;
     final shell = PopScope(
       canPop: _menu == null && _destination == _Destination.home,
       onPopInvokedWithResult: (didPop, _) {
@@ -271,14 +359,12 @@ class _HomePageState extends State<HomePage> {
                     child: _NavigationMenu(
                       destinations: _menu == _Menu.account
                           ? _activityDestinations
-                          : [
-                              ..._publicDestinations,
-                              if (_user == null) ..._activityDestinations,
-                            ],
+                          : [..._publicDestinations],
                       selected: _destination,
                       onSelected: _open,
                       actions: [
                         if (_menu == _Menu.account) ...[
+                          ('Dashboard', () => _open(_Destination.dashboard)),
                           ('Profil', _openAccount),
                           ('Request saya', _openMyRequests),
                           if (!_loggingOut) ('Keluar', _logout),
@@ -313,6 +399,7 @@ class _HomePageState extends State<HomePage> {
                           onLogin: _openAccount,
                           onClaim: _claimListing,
                           footer: footer,
+                          header: _routeHeader,
                         )
                       else
                         const SizedBox.shrink(),
@@ -345,6 +432,41 @@ class _HomePageState extends State<HomePage> {
                           pickupService: _pickupService,
                           reservationService: _reservationService,
                           footer: const TransactionFooter(),
+                        )
+                      else
+                        const SizedBox.shrink(),
+                      if (_destination == _Destination.dashboard &&
+                          _user != null)
+                        DashboardPage(
+                          user: _user!,
+                          api: widget.api,
+                          reservations: _reservationService,
+                          requests: _requestService,
+                          onProfile: _openAccount,
+                          children: [
+                            ReservationInboxPage(
+                              service: _reservationService,
+                              footer: footer,
+                              onBrowseListings: () =>
+                                  _open(_Destination.supply),
+                            ),
+                            RequestBoardPage(
+                              service: _requestService,
+                              mine: true,
+                              footer: footer,
+                              onSignIn: _signInForRequests,
+                              reservationService: _reservationService,
+                            ),
+                            SupplyListingPage(
+                              api: widget.api,
+                              user: _user,
+                              onLogin: _openAccount,
+                              onClaim: _claimListing,
+                              mine: true,
+                              header: _routeHeader,
+                              footer: footer,
+                            ),
+                          ],
                         )
                       else
                         const SizedBox.shrink(),

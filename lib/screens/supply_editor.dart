@@ -3,10 +3,18 @@ import 'package:flutter/material.dart';
 import '../data/food_rescue_api.dart';
 
 class SupplyEditor extends StatefulWidget {
-  const SupplyEditor({super.key, required this.api, this.existing});
+  const SupplyEditor({
+    super.key,
+    required this.api,
+    this.existing,
+    this.header,
+    this.footer,
+  });
 
   final FoodRescueApi api;
   final Json? existing;
+  final PreferredSizeWidget? header;
+  final Widget? footer;
 
   @override
   State<SupplyEditor> createState() => _SupplyEditorState();
@@ -208,6 +216,24 @@ class _SupplyEditorState extends State<SupplyEditor> {
     },
   );
 
+  Widget _choice(String label, bool selected, VoidCallback onTap) =>
+      OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          alignment: Alignment.centerLeft,
+          backgroundColor: selected
+              ? Theme.of(context).colorScheme.primary
+              : null,
+          foregroundColor: selected ? Colors.white : null,
+        ),
+        onPressed: onTap,
+        child: Row(
+          children: [
+            Expanded(child: Text(label)),
+            if (selected) const Icon(Icons.check, size: 18),
+          ],
+        ),
+      );
+
   Widget _select(
     String field,
     String label,
@@ -237,7 +263,7 @@ class _SupplyEditorState extends State<SupplyEditor> {
     final title = widget.existing == null ? 'Bagikan resource' : 'Edit supply';
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('food rescue')),
+      appBar: widget.header ?? AppBar(title: const Text('food rescue')),
       body: SafeArea(
         child: FutureBuilder<Json>(
           future: _reference,
@@ -297,20 +323,21 @@ class _SupplyEditorState extends State<SupplyEditor> {
                           ),
                           _entry('title', 'Nama resource', maxLength: 200),
                           _entry('description', 'Deskripsi', lines: 3),
-                          _select(
-                            'resource_type',
-                            'Jenis resource',
-                            _type,
-                            options('resource_types'),
-                            (value) {
-                              if (value == null || value == _type) return;
-                              setState(() {
-                                _type = value;
+                          const Text('Jenis resource'),
+                          for (final (code, label) in [
+                            (_food, 'Makanan kemasan'),
+                            ('COMPOSTABLE_FOOD_WASTE', 'Sisa organik'),
+                          ])
+                            _choice(
+                              label,
+                              _type == code,
+                              () => setState(() {
+                                if (_type == code) return;
+                                _type = code;
                                 _category = null;
                                 _uses = {};
-                              });
-                            },
-                          ),
+                              }),
+                            ),
                           _select(
                             'category',
                             'Kategori',
@@ -339,21 +366,47 @@ class _SupplyEditorState extends State<SupplyEditor> {
                             '02  Jumlah & cara berbagi',
                             style: theme.textTheme.titleLarge,
                           ),
-                          _entry('quantity_total', 'Jumlah', decimal: true),
-                          _select(
-                            'unit',
-                            'Satuan',
-                            _unit,
-                            options('units'),
-                            (value) => setState(() => _unit = value),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: _entry(
+                                  'quantity_total',
+                                  'Jumlah',
+                                  decimal: true,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _select(
+                                  'unit',
+                                  'Satuan',
+                                  _unit,
+                                  options('units'),
+                                  (value) => setState(() => _unit = value),
+                                ),
+                              ),
+                            ],
                           ),
-                          _select(
-                            'mode',
-                            'Cara berbagi',
-                            _mode,
-                            options('modes'),
-                            (value) =>
-                                setState(() => _mode = value ?? 'DONATE'),
+                          const Text('Cara berbagi'),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _choice(
+                                  'Donasi',
+                                  _mode == 'DONATE',
+                                  () => setState(() => _mode = 'DONATE'),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _choice(
+                                  'Jual',
+                                  _mode == 'SELL',
+                                  () => setState(() => _mode = 'SELL'),
+                                ),
+                              ),
+                            ],
                           ),
                           if (_mode == 'SELL')
                             _entry(
@@ -375,19 +428,27 @@ class _SupplyEditorState extends State<SupplyEditor> {
                                   : '${MaterialLocalizations.of(context).formatFullDate(_deadline!)} · ${TimeOfDay.fromDateTime(_deadline!).format(context)}',
                             ),
                           ),
-                          TextField(
-                            controller: _search,
-                            onSubmitted: (_) => _findLocation(),
-                            decoration: InputDecoration(
-                              labelText: 'Cari lokasi pickup',
-                              errorText: _locationError,
-                            ),
-                          ),
-                          OutlinedButton(
-                            onPressed: _searching ? null : _findLocation,
-                            child: Text(
-                              _searching ? 'Mencari…' : 'Cari lokasi',
-                            ),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: _search,
+                                  onSubmitted: (_) => _findLocation(),
+                                  decoration: InputDecoration(
+                                    labelText: 'Lokasi pickup',
+                                    hintText:
+                                        'Cari nama jalan, tempat, atau area',
+                                    errorText: _locationError,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              FilledButton(
+                                onPressed: _searching ? null : _findLocation,
+                                child: Text(_searching ? 'Mencari…' : 'Cari'),
+                              ),
+                            ],
                           ),
                           if (_location != null)
                             Text('Lokasi terpilih: ${_location!['label']}'),
@@ -453,6 +514,8 @@ class _SupplyEditorState extends State<SupplyEditor> {
                       ),
                     ),
                   ),
+                  const SizedBox(height: 32),
+                  ?widget.footer,
                 ],
               ),
             );
