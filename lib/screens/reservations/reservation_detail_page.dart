@@ -740,6 +740,10 @@ class _ReservationDetailPageState extends State<ReservationDetailPage> {
               reservation.contact?.whatsappNumber?.trim().isNotEmpty == true,
           resourceDeadline: deadline,
           location: terms.location ?? const <String, dynamic>{},
+          terms: terms,
+          providerName: reservation.provider.displayName,
+          receiverName: reservation.receiver.displayName,
+          receiverWhatsappUrl: reservation.contact?.whatsappUrl,
         ),
       ),
     );
