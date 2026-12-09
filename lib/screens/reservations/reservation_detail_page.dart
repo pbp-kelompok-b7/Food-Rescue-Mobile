@@ -8,6 +8,7 @@ import '../../api/api_exception.dart';
 import '../../models/reservation.dart';
 import '../../models/user_ref.dart';
 import '../../services/reservation_service.dart';
+import '../../services/pickup_service.dart';
 import '../../theme/app_spacing.dart';
 import '../../widgets/mobile_app_footer.dart';
 import '../../widgets/mobile_app_header.dart';
@@ -721,6 +722,8 @@ class _ReservationDetailPageState extends State<ReservationDetailPage> {
       context,
       MaterialPageRoute<void>(
         builder: (_) => SchedulePickupPage(
+          pickupService: PickupService(_service.client),
+          reservationService: _service,
           reservationId: reservation.id,
           currentUserId: viewerId!,
           providerId: reservation.provider.id,

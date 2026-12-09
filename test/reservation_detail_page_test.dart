@@ -7,10 +7,12 @@ import 'package:food_rescue_mobile/api/api_client.dart';
 import 'package:food_rescue_mobile/models/reservation.dart';
 import 'package:food_rescue_mobile/models/user_ref.dart';
 import 'package:food_rescue_mobile/screens/reservations/reservation_detail_page.dart';
+import 'package:food_rescue_mobile/screens/pickups/schedule_pickup_page.dart';
 import 'package:food_rescue_mobile/services/reservation_service.dart';
 
 class _FakeReservationService extends ReservationService {
-  _FakeReservationService(this.reservation, this.viewer) : super(ApiClient());
+  _FakeReservationService(this.reservation, this.viewer, {ApiClient? client})
+    : super(client ?? ApiClient());
 
   Reservation reservation;
   final UserRef viewer;
@@ -53,6 +55,30 @@ class _FakeReservationService extends ReservationService {
       createdAt: reservation.createdAt,
     );
     return reservation;
+  }
+}
+
+class _RecordingPickupClient extends ApiClient {
+  _RecordingPickupClient() : super(baseUrl: 'https://example.test/api/v1');
+
+  int csrfBootstraps = 0;
+  String? scheduledPath;
+
+  @override
+  Future<void> bootstrapCsrf() async {
+    csrfBootstraps++;
+  }
+
+  @override
+  Future<dynamic> post(String path, {Object? body}) async {
+    scheduledPath = path;
+    final payload = body! as Map<String, dynamic>;
+    return {
+      'id': 9,
+      'reservation_id': 24,
+      'scheduled_at': payload['scheduled_at'],
+      'status': 'SCHEDULED',
+    };
   }
 }
 
@@ -123,7 +149,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('provider can open schedule pickup from accepted reservation', (
+  testWidgets('pickup scheduling reuses the authenticated reservation client', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -131,6 +157,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
+    final client = _RecordingPickupClient();
     final service = _FakeReservationService(
       _pendingReservation(),
       const UserRef(
@@ -138,6 +165,7 @@ void main() {
         displayName: 'Dapur Bu Rani',
         whatsappNumber: '+628111111111',
       ),
+      client: client,
     );
     await tester.pumpWidget(
       MaterialApp(home: ReservationDetailPage(id: 24, service: service)),
@@ -157,6 +185,21 @@ void main() {
 
     expect(find.text('Atur pickup'), findsWidgets);
     expect(find.text('Simpan jadwal'), findsOneWidget);
+    final schedulePage = tester.widget<SchedulePickupPage>(
+      find.byType(SchedulePickupPage),
+    );
+    expect(schedulePage.reservationService, same(service));
+    await tester.scrollUntilVisible(
+      find.text('Simpan jadwal'),
+      150,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan jadwal'));
+    await tester.pumpAndSettle();
+    expect(client.csrfBootstraps, 1);
+    expect(client.scheduledPath, '/reservations/24/pickup/');
+    expect(find.byType(SchedulePickupPage), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
