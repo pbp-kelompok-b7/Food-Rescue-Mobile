@@ -174,6 +174,25 @@ https://www.figma.com/design/IHKy4C88HVCrLH0B3wCbsU/Food-Rescue?node-id=0-1
 
 Tautan APK akan ditambahkan setelah Checkpoint 1.
 
+### Uji lokal Android dan Django
+
+Jalankan Django dari repo backend dengan PostgreSQL dan database uji terpisah.
+Untuk emulator Android, izinkan host `10.0.2.2` pada konfigurasi Django lokal.
+Contoh untuk server lokal pada port 8017:
+
+```powershell
+flutter pub get
+flutter analyze
+flutter test --dart-define=LOCAL_DJANGO_TEST_URL=http://127.0.0.1:8017/api/v1/
+flutter run -d emulator-5554 --dart-define=API_BASE_URL=http://10.0.2.2:8017/api/v1/
+```
+
+Tes Django membuat akun dan listing sementara. Pakai database uji yang dapat
+dibuang. Untuk mencoba Google Sign-In pada Android, daftarkan application ID dan
+fingerprint signing Android di proyek OAuth, lalu tambahkan
+`--dart-define=GOOGLE_SERVER_CLIENT_ID=<web-client-id>`. Gunakan client ID yang
+sama di Django. Tanpa konfigurasi ini, aplikasi menyediakan autentikasi email.
+
 ## Scope & Safety Notes
 
 ### Scope
