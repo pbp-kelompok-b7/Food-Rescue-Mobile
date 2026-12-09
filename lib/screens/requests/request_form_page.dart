@@ -24,10 +24,16 @@ enum _PricePreference {
 }
 
 class RequestFormPage extends StatefulWidget {
-  const RequestFormPage({super.key, required this.service, this.initial});
+  const RequestFormPage({
+    super.key,
+    required this.service,
+    this.initial,
+    this.chrome,
+  });
 
   final RequestService service;
   final ResourceRequest? initial;
+  final RequestPageChrome? chrome;
 
   @override
   State<RequestFormPage> createState() => _RequestFormPageState();
@@ -178,7 +184,9 @@ class _RequestFormPageState extends State<RequestFormPage> {
       canPop: !_saving,
       child: Scaffold(
         backgroundColor: requestPageColor,
-        appBar: requestAppBar(context),
+        appBar: _saving
+            ? requestAppBar(context)
+            : widget.chrome?.appBar(context) ?? requestAppBar(context),
         body: RequestPageBody(
           child: FutureBuilder<RequestFilterOptions>(
             future: _options,
@@ -246,6 +254,10 @@ class _RequestFormPageState extends State<RequestFormPage> {
               child: _formFields(options),
             ),
           ),
+          if (widget.chrome case final chrome?) ...[
+            const SizedBox(height: AppSpacing.extraLarge),
+            IgnorePointer(ignoring: _saving, child: chrome.footer(context)),
+          ],
         ],
       ),
     );

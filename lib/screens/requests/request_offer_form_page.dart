@@ -22,11 +22,13 @@ class RequestOfferFormPage extends StatefulWidget {
     required this.requestId,
     required this.service,
     required this.requestService,
+    this.chrome,
   });
 
   final int requestId;
   final ReservationService service;
   final RequestService requestService;
+  final RequestPageChrome? chrome;
 
   @override
   State<RequestOfferFormPage> createState() => _RequestOfferFormPageState();
@@ -346,7 +348,9 @@ class _RequestOfferFormPageState extends State<RequestOfferFormPage> {
 
     return Scaffold(
       backgroundColor: requestPageColor,
-      appBar: requestAppBar(context),
+      appBar: _submitting
+          ? requestAppBar(context)
+          : widget.chrome?.appBar(context) ?? requestAppBar(context),
       body: RequestPageBody(
         child: ListView(
           padding: requestFormPadding,
@@ -358,7 +362,7 @@ class _RequestOfferFormPageState extends State<RequestOfferFormPage> {
               title: 'Tawarkan resource',
               description: request == null
                   ? 'Tawarkan resource untuk kebutuhan yang tersedia.'
-                  : 'Untuk ${requestReference(request.id)} · $category.',
+                  : 'Untuk ${requestReference(request.id)} · ${request.title ?? category}.',
             ),
             const SizedBox(height: AppSpacing.large),
             if (_loading)
@@ -387,6 +391,13 @@ class _RequestOfferFormPageState extends State<RequestOfferFormPage> {
                   padding: const EdgeInsets.all(AppSpacing.large),
                   child: _offerFields(request, category!),
                 ),
+              ),
+            ],
+            if (widget.chrome case final chrome?) ...[
+              const SizedBox(height: AppSpacing.extraLarge),
+              IgnorePointer(
+                ignoring: _submitting,
+                child: chrome.footer(context),
               ),
             ],
           ],
@@ -668,7 +679,7 @@ class _RequestOfferFormPageState extends State<RequestOfferFormPage> {
         ),
         sectionGap,
         Text(
-          'Penawaran masuk sebagai Menunggu. Sisa kebutuhan berkurang setelah penawaran diterima.',
+          'Jumlah bisa diubah sebelum disetujui. Sisa kebutuhan berkurang setelah penawaran diterima.',
           style: detailStyle,
         ),
       ],

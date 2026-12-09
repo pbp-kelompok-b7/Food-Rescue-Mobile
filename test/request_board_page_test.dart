@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:food_rescue_mobile/api/api_client.dart';
 import 'package:food_rescue_mobile/api/api_exception.dart';
 import 'package:food_rescue_mobile/data/food_rescue_api.dart';
+import 'package:food_rescue_mobile/screens/home_page.dart';
 import 'package:food_rescue_mobile/screens/request_board_page.dart';
 import 'package:food_rescue_mobile/screens/requests/request_detail_page.dart';
 import 'package:food_rescue_mobile/screens/requests/request_filter_sheet.dart';
@@ -36,11 +37,15 @@ class _RequestApiClient extends ApiClient {
   final queries = <Map<String, dynamic>?>[];
   var response = Completer<Map<String, dynamic>>();
   int? viewerId = 31;
+  Json? referenceData;
 
   @override
   Future<dynamic> get(String path, {Map<String, dynamic>? query}) {
     calls.add(path);
     queries.add(query);
+    if (path == '/reference-data/' && referenceData != null) {
+      return Future.value(referenceData);
+    }
     if (path == '/auth/session/') {
       final id = viewerId;
       return Future.value({
@@ -53,7 +58,12 @@ class _RequestApiClient extends ApiClient {
 }
 
 class _LayoutSupplyApi extends FoodRescueApi {
-  _LayoutSupplyApi() : super('http://localhost/api/v1', CookieJar());
+  _LayoutSupplyApi({this.user}) : super('http://localhost/api/v1', CookieJar());
+
+  final Json? user;
+
+  @override
+  Future<Json?> session() async => user;
 
   @override
   Future<Json> listing(String id) async => {
@@ -171,6 +181,69 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets(
+    'request metadata and footer actions work through the home routes',
+    (tester) async {
+      const title = 'Ampas kopi untuk kebun komunitas';
+      const description = 'Untuk kompos di kebun warga.';
+      final request = {..._request, 'title': title, 'description': description};
+      final client = _RequestApiClient()
+        ..referenceData = {
+          'resource_types': [],
+          'categories': [],
+          'suitabilities': [],
+          'units': [],
+        };
+      client.response.complete(_page(results: [request]));
+
+      const user = {'id': 31, 'display_name': 'Penawar'};
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: HomePage(
+            api: _LayoutSupplyApi(user: user),
+            requestService: RequestService(client),
+            reservationService: ReservationService(client),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Buka navigasi'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, 'Papan request'));
+      await tester.pumpAndSettle();
+      expect(find.text(title), findsOneWidget);
+
+      client.response = Completer<Map<String, dynamic>>()..complete(request);
+      await tester.ensureVisible(find.text(title));
+      await tester.tap(find.text(title));
+      await tester.pumpAndSettle();
+      expect(find.text(title), findsOneWidget);
+      expect(find.text(description), findsWidgets);
+      expect(find.byTooltip('Profil dan kontak'), findsOneWidget);
+      expect(find.byTooltip('Buka navigasi'), findsOneWidget);
+
+      final offer = find.widgetWithText(FilledButton, 'Tawarkan resource');
+      await tester.ensureVisible(offer);
+      await tester.tap(offer);
+      await tester.pumpAndSettle();
+      expect(find.textContaining(title), findsOneWidget);
+      expect(find.byTooltip('Profil dan kontak'), findsOneWidget);
+
+      final footer = find.text('Berbagi & akun');
+      await _showBoardItem(tester, footer);
+      expect(footer, findsOneWidget);
+      final create = find.text('Buat request');
+      await tester.ensureVisible(create);
+      await tester.pumpAndSettle();
+      await tester.tap(create);
+      await tester.pumpAndSettle();
+      expect(find.text('Lagi butuh apa?'), findsOneWidget);
+      expect(find.byTooltip('Buka navigasi'), findsOneWidget);
+      expect(find.byTooltip('Profil dan kontak'), findsOneWidget);
+    },
+  );
 
   testWidgets('detail and offer use the shared layout in a wide viewport', (
     tester,

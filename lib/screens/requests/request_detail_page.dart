@@ -25,6 +25,7 @@ class RequestDetailPage extends StatefulWidget {
     this.onChanged,
     this.onSignIn,
     this.onBrowseListings,
+    this.chrome,
   });
 
   final int requestId;
@@ -34,6 +35,7 @@ class RequestDetailPage extends StatefulWidget {
   final void Function({required bool removed})? onChanged;
   final Future<UserRef?> Function()? onSignIn;
   final VoidCallback? onBrowseListings;
+  final RequestPageChrome? chrome;
 
   @override
   State<RequestDetailPage> createState() => _RequestDetailPageState();
@@ -97,6 +99,7 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
           requestId: widget.requestId,
           service: widget.reservationService,
           requestService: widget.service,
+          chrome: widget.chrome,
         ),
       ),
     );
@@ -129,8 +132,11 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
   Future<void> _openEdit(ResourceRequest request) async {
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) =>
-            RequestFormPage(service: widget.service, initial: request),
+        builder: (_) => RequestFormPage(
+          service: widget.service,
+          initial: request,
+          chrome: widget.chrome,
+        ),
       ),
     );
     if (!mounted || saved != true) return;
@@ -180,7 +186,7 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: requestPageColor,
-      appBar: requestAppBar(context),
+      appBar: widget.chrome?.appBar(context) ?? requestAppBar(context),
       body: RequestPageBody(
         child: FutureBuilder<ResourceRequest>(
           future: _detail,
@@ -249,6 +255,7 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
                 return _RequestDetails(
                   request: request,
                   guest: checked && viewer == null,
+                  footer: widget.chrome?.footer(context),
                   viewerError: viewerError,
                   onRetrySession: () => setState(() => _viewer = _loadViewer()),
                   onOffer: checked && !owner && viewerError == null
@@ -283,6 +290,7 @@ class _RequestDetails extends StatelessWidget {
     required this.onEdit,
     required this.onClose,
     required this.onDelete,
+    required this.footer,
   });
 
   final ResourceRequest request;
@@ -294,6 +302,7 @@ class _RequestDetails extends StatelessWidget {
   final VoidCallback? onEdit;
   final VoidCallback? onClose;
   final VoidCallback? onDelete;
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -302,6 +311,8 @@ class _RequestDetails extends StatelessWidget {
     final open = request.acceptsOffers;
     final category = requestCategoryLabel(request.category);
     final use = requestUseLabel(request.intendedUse);
+    final description =
+        request.description ?? '$category untuk ${use.toLowerCase()}.';
     final remaining = formatRequestQuantity(
       request.quantityRemaining,
       request.unit,
@@ -340,7 +351,7 @@ class _RequestDetails extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          'Butuh ${category.toLowerCase()}',
+          request.title ?? 'Butuh ${category.toLowerCase()}',
           style: theme.textTheme.headlineSmall?.copyWith(fontSize: 22),
         ),
         const SizedBox(height: AppSpacing.medium),
@@ -357,7 +368,7 @@ class _RequestDetails extends StatelessWidget {
           ],
         ),
         const SizedBox(height: AppSpacing.large),
-        _RequestIllustration(category: category, use: use),
+        _RequestIllustration(category: category, description: description),
         const SizedBox(height: AppSpacing.pageInset),
         Text(
           'Sisa $remaining dibutuhkan',
@@ -406,7 +417,7 @@ class _RequestDetails extends StatelessWidget {
         betweenSections,
         Text('Tentang kebutuhan', style: theme.textTheme.titleLarge),
         const SizedBox(height: 6),
-        Text('$category untuk ${use.toLowerCase()}.', style: muted),
+        Text(description, style: muted),
         if (request.owner case final owner? when owner.displayName.isNotEmpty)
           Text(
             '${owner.displayName} · ${requestReference(request.id)}',
@@ -474,16 +485,20 @@ class _RequestDetails extends StatelessWidget {
             ],
           ),
         ],
+        if (footer != null) ...[betweenSections, footer!],
       ],
     );
   }
 }
 
 class _RequestIllustration extends StatelessWidget {
-  const _RequestIllustration({required this.category, required this.use});
+  const _RequestIllustration({
+    required this.category,
+    required this.description,
+  });
 
   final String category;
-  final String use;
+  final String description;
 
   @override
   Widget build(BuildContext context) {
@@ -520,9 +535,11 @@ class _RequestIllustration extends StatelessWidget {
               const SizedBox(height: AppSpacing.small),
               const Text('Kebutuhan komunitas', textAlign: TextAlign.center),
               Text(
-                '$category untuk ${use.toLowerCase()}.',
+                description,
                 style: TextStyle(color: colors.onSurfaceVariant),
                 textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),

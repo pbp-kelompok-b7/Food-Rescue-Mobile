@@ -8,6 +8,7 @@ import '../models/user_ref.dart';
 import '../services/request_service.dart';
 import '../services/reservation_service.dart';
 import '../theme/app_spacing.dart';
+import 'requests/request_app_bar.dart';
 import 'requests/request_detail_page.dart';
 import 'requests/request_display.dart';
 import 'requests/request_filter_sheet.dart';
@@ -24,6 +25,7 @@ class RequestBoardPage extends StatefulWidget {
     this.onSignIn,
     this.onBrowseListings,
     this.footer,
+    this.chrome,
   });
 
   final RequestService? service;
@@ -33,6 +35,7 @@ class RequestBoardPage extends StatefulWidget {
   final Future<UserRef?> Function()? onSignIn;
   final VoidCallback? onBrowseListings;
   final Widget? footer;
+  final RequestPageChrome? chrome;
 
   @override
   RequestBoardPageState createState() => RequestBoardPageState();
@@ -134,6 +137,7 @@ class RequestBoardPageState extends State<RequestBoardPage> {
           owned: widget.mine,
           onSignIn: widget.onSignIn,
           onBrowseListings: widget.onBrowseListings,
+          chrome: widget.chrome,
           onChanged: ({required removed}) => _reload(page: removed ? 1 : null),
         ),
       ),
@@ -142,7 +146,7 @@ class RequestBoardPageState extends State<RequestBoardPage> {
 
   void refresh() => _reload();
 
-  Future<void> _openCreate() async {
+  Future<void> openCreate() async {
     if (_checkingCreate) return;
     if (!widget.mine) {
       setState(() {
@@ -171,7 +175,10 @@ class RequestBoardPageState extends State<RequestBoardPage> {
     }
     if (!mounted) return;
     final created = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => RequestFormPage(service: _service)),
+      MaterialPageRoute(
+        builder: (_) =>
+            RequestFormPage(service: _service, chrome: widget.chrome),
+      ),
     );
     if (!mounted || created != true) return;
     _reset();
@@ -359,7 +366,7 @@ class RequestBoardPageState extends State<RequestBoardPage> {
     final create = FilledButton(
       onPressed: _checkingCreate || (widget.mine && !canCreate)
           ? null
-          : _openCreate,
+          : openCreate,
       style: requestButtonSize.merge(
         FilledButton.styleFrom(
           backgroundColor: colors.tertiary,
@@ -640,7 +647,8 @@ class _RequestCard extends StatelessWidget {
                     ),
                   ),
                 Text(
-                  'Kebutuhan ${requestCategoryLabel(request.category)}',
+                  request.title ??
+                      'Kebutuhan ${requestCategoryLabel(request.category)}',
                   style: theme.textTheme.titleLarge?.copyWith(fontSize: 20),
                 ),
                 Column(

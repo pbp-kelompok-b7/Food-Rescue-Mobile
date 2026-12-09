@@ -17,14 +17,53 @@ const requestFormPadding = EdgeInsets.fromLTRB(
   40,
 );
 
-AppBar requestAppBar(BuildContext context) => AppBar(
-  automaticallyImplyLeading: false,
-  centerTitle: false,
-  title: Text(
-    'food rescue',
-    style: TextStyle(color: Theme.of(context).colorScheme.primary),
-  ),
-);
+typedef RequestPageChrome = ({
+  PreferredSizeWidget Function(BuildContext) appBar,
+  WidgetBuilder footer,
+});
+
+AppBar requestAppBar(
+  BuildContext context, {
+  VoidCallback? onHome,
+  VoidCallback? onProfile,
+  List<(String, VoidCallback)> navigation = const [],
+}) {
+  final colors = Theme.of(context).colorScheme;
+  final wordmark = Text('food rescue', style: TextStyle(color: colors.primary));
+  return AppBar(
+    automaticallyImplyLeading: false,
+    centerTitle: false,
+    title: onHome == null
+        ? wordmark
+        : InkWell(
+            onTap: onHome,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.small),
+              child: wordmark,
+            ),
+          ),
+    actionsPadding: const EdgeInsets.only(right: AppSpacing.large),
+    actions: [
+      if (onProfile != null)
+        IconButton(
+          tooltip: 'Profil dan kontak',
+          color: colors.primary,
+          onPressed: onProfile,
+          icon: const Icon(Icons.account_circle_outlined),
+        ),
+      if (navigation.isNotEmpty)
+        PopupMenuButton<VoidCallback>(
+          tooltip: 'Buka navigasi',
+          icon: const Icon(Icons.menu),
+          onSelected: (open) => open(),
+          itemBuilder: (_) => [
+            for (final (label, action) in navigation)
+              PopupMenuItem(value: action, child: Text(label)),
+          ],
+        ),
+    ],
+  );
+}
 
 class RequestPageBody extends StatelessWidget {
   const RequestPageBody({super.key, required this.child});

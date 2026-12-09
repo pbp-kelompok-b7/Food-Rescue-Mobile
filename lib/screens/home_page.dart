@@ -13,6 +13,7 @@ import 'account_page.dart';
 import 'landing_page.dart';
 import 'pickups/pickup_page.dart';
 import 'request_board_page.dart';
+import 'requests/request_app_bar.dart';
 import 'reservations/claim_form_page.dart';
 import 'reservations/reservation_inbox_page.dart';
 import 'supply_listing_page.dart';
@@ -137,9 +138,69 @@ class _HomePageState extends State<HomePage> {
     return user == null ? null : UserRef.fromJson(user);
   }
 
-  void _browseRequestListings() {
+  VoidCallback _fromRequestPage(VoidCallback open) => () {
     Navigator.of(context).popUntil((route) => route.isFirst);
-    _open(_Destination.supply);
+    open();
+  };
+
+  void _openRequestCreation() {
+    _open(_Destination.requests);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _destination == _Destination.requests) {
+        _requestBoardKey.currentState?.openCreate();
+      }
+    });
+  }
+
+  late final RequestPageChrome _requestChrome = (
+    appBar: _requestRouteAppBar,
+    footer: (_) => _requestFooter(fromRoute: true),
+  );
+
+  PreferredSizeWidget _requestRouteAppBar(BuildContext context) {
+    return requestAppBar(
+      context,
+      onHome: _fromRequestPage(_openHome),
+      onProfile: _user == null ? null : _fromRequestPage(_openAccount),
+      navigation: [
+        ('Cari resource', _fromRequestPage(() => _open(_Destination.supply))),
+        ('Papan request', _fromRequestPage(() => _open(_Destination.requests))),
+        if (_user != null)
+          (
+            'Request saya',
+            _fromRequestPage(() => _open(_Destination.myRequests)),
+          )
+        else ...[
+          ('Masuk', _fromRequestPage(_openAccount)),
+          ('Daftar', _fromRequestPage(() => _openAccount(register: true))),
+        ],
+      ],
+    );
+  }
+
+  Widget _requestFooter({bool fromRoute = false}) {
+    VoidCallback navigate(VoidCallback open) =>
+        fromRoute ? _fromRequestPage(open) : open;
+    return MobileAppFooter(
+      onHome: navigate(_openHome),
+      onSupply: navigate(() => _open(_Destination.supply)),
+      onRequests: navigate(() => _open(_Destination.requests)),
+      onHowItWorks: navigate(_openHowItWorks),
+      onReservations: navigate(() => _open(_Destination.reservations)),
+      onPickup: navigate(() => _open(_Destination.pickup)),
+      shareAndAccountLinks: [
+        ('Tawarkan resource', navigate(_offerSupply)),
+        ('Buat request', navigate(_openRequestCreation)),
+        if (_user == null) ...[
+          ('Masuk', navigate(_openAccount)),
+          ('Daftar', navigate(() => _openAccount(register: true))),
+        ] else ...[
+          ('Profil & kontak', navigate(_openAccount)),
+          if (fromRoute || _destination != _Destination.myRequests)
+            ('Request saya', navigate(() => _open(_Destination.myRequests))),
+        ],
+      ],
+    );
   }
 
   Future<void> _logout() async {
@@ -329,9 +390,12 @@ class _HomePageState extends State<HomePage> {
                           service: _requestService,
                           reservationService: _reservationService,
                           onSignIn: _signInForRequests,
-                          onBrowseListings: _browseRequestListings,
+                          onBrowseListings: _fromRequestPage(
+                            () => _open(_Destination.supply),
+                          ),
                           signedIn: _user != null,
-                          footer: footer,
+                          chrome: _requestChrome,
+                          footer: _requestFooter(),
                         )
                       else
                         const SizedBox.shrink(),
@@ -361,8 +425,11 @@ class _HomePageState extends State<HomePage> {
                           service: _requestService,
                           reservationService: _reservationService,
                           onSignIn: _signInForRequests,
-                          onBrowseListings: _browseRequestListings,
-                          footer: footer,
+                          onBrowseListings: _fromRequestPage(
+                            () => _open(_Destination.supply),
+                          ),
+                          chrome: _requestChrome,
+                          footer: _requestFooter(),
                         )
                       else
                         const SizedBox.shrink(),
