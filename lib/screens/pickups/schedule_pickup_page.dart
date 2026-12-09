@@ -484,11 +484,14 @@ class _SchedulePickupPageState extends State<SchedulePickupPage> {
   }
 
   PickupModuleHeader _appHeader(BuildContext context) => PickupModuleHeader(
-    onHome: () => Navigator.of(context).popUntil((route) => route.isFirst),
+    onHome: () {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      widget.onNavigate?.call('Beranda');
+    },
     onMenu: () => setState(() => _menuOpen = !_menuOpen),
     menuOpen: _menuOpen,
     onAccount: widget.onAccount,
-    onAccountItemSelected: widget.onAccountItemSelected,
+    onAccountItemSelected: widget.onAccountItemSelected ?? widget.onNavigate,
   );
 
   Widget _pickupMenu(BuildContext context) => PickupNavigationMenu(

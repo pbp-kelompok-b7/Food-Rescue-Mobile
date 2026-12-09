@@ -18,6 +18,7 @@ import 'request_sign_in_page.dart';
 class RequestDetailPage extends StatefulWidget {
   const RequestDetailPage({
     super.key,
+    this.onNavigate,
     required this.requestId,
     required this.service,
     required this.reservationService,
@@ -36,6 +37,8 @@ class RequestDetailPage extends StatefulWidget {
   final Future<UserRef?> Function()? onSignIn;
   final VoidCallback? onBrowseListings;
   final RequestPageChrome? chrome;
+
+  final ValueChanged<String>? onNavigate;
 
   @override
   State<RequestDetailPage> createState() => _RequestDetailPageState();
@@ -96,6 +99,7 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => RequestOfferFormPage(
+          onNavigate: widget.onNavigate,
           requestId: widget.requestId,
           service: widget.reservationService,
           requestService: widget.service,
@@ -113,6 +117,7 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
           appBar: AppBar(title: const Text('Reservasi saya')),
           body: RequestPageBody(
             child: ReservationInboxPage(
+              onNavigate: widget.onNavigate,
               service: widget.reservationService,
               onBrowseListings: () => Navigator.of(context).pop(true),
             ),

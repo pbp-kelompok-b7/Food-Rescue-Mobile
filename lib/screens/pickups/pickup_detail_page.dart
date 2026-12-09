@@ -1,17 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:cookie_jar/cookie_jar.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../api/api_client.dart';
 import '../../api/api_exception.dart';
-import '../../data/food_rescue_api.dart';
 import '../../models/pickup.dart';
 import '../../models/reservation.dart';
 import '../../models/user_ref.dart';
 import '../../services/pickup_service.dart';
-import '../../services/request_service.dart';
 import '../../services/reservation_service.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/app_spacing.dart';
@@ -20,13 +15,8 @@ import 'edit_pickup_instructions_page.dart';
 import 'pickup_formatters.dart';
 import 'pickup_navigation_menu.dart';
 import 'pickup_role.dart';
-import '../account_page.dart';
-import '../request_board_page.dart';
 import '../reservations/reservation_detail_page.dart';
-import '../reservations/reservation_inbox_page.dart';
 import '../reservations/reservation_widgets.dart' show MessageView;
-import '../supply_listing_page.dart';
-import 'pickup_list_page.dart';
 
 class PickupDetailPage extends StatefulWidget {
   const PickupDetailPage({
@@ -318,6 +308,7 @@ class _PickupDetailPageState extends State<PickupDetailPage> {
                   builder: (_) => ReservationDetailPage(
                     id: reservation!.id,
                     service: _reservationService,
+                      onNavigate: widget.onNavigate,
                   ),
                 )),
                 disabled: _busy,
@@ -350,6 +341,7 @@ class _PickupDetailPageState extends State<PickupDetailPage> {
                   builder: (_) => ReservationDetailPage(
                     id: reservation!.id,
                     service: _reservationService,
+                      onNavigate: widget.onNavigate,
                   ),
                 )),
                 disabled: _busy,
@@ -372,6 +364,7 @@ class _PickupDetailPageState extends State<PickupDetailPage> {
                   builder: (_) => ReservationDetailPage(
                     id: reservation!.id,
                     service: _reservationService,
+                      onNavigate: widget.onNavigate,
                   ),
                 )),
                 disabled: _busy,
@@ -444,7 +437,7 @@ class _PickupDetailPageState extends State<PickupDetailPage> {
   }
 
   PickupModuleHeader _appHeader(BuildContext context) => PickupModuleHeader(
-    onHome: () => Navigator.of(context).popUntil((route) => route.isFirst),
+    onHome: () => _onMenuDestination('Beranda'),
     onMenu: () => setState(() => _menuOpen = !_menuOpen),
     menuOpen: _menuOpen,
     onAccount: widget.onAccount,
@@ -759,104 +752,7 @@ class _PickupDetailPageState extends State<PickupDetailPage> {
     ));
   }
 
-  Future<CookieJar?> _accountCookieJar() async {
-    if (kIsWeb) return null;
-    final directory = await getApplicationSupportDirectory();
-    return PersistCookieJar(storage: FileStorage('${directory.path}/cookies'));
-  }
-
-  Future<void> _routeAccountItem(String item) async {
-    final navigator = Navigator.of(context);
-    final cookies = await _accountCookieJar();
-    final api = FoodRescueApi(FoodRescueApi.defaultBaseUrl, cookies);
-    final routeClient = ApiClient(cookieJar: cookies);
-    Json? user;
-    try {
-      user = await api.session();
-    } on ApiFailure catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.message)),
-        );
-      }
-      return;
-    }
-    if (!mounted) return;
-
-    if (item == 'Keluar') {
-      try {
-        await api.logout();
-        user = null;
-      } on ApiFailure catch (error) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(error.message)),
-          );
-        }
-        return;
-      }
-    }
-
-    final Widget page;
-    final hasOwnScaffold = item == 'Profil saya' || item == 'Keluar';
-    switch (item) {
-      case 'Profil saya':
-      case 'Keluar':
-        page = AccountPage(api: api, user: user);
-        break;
-      case 'Supply saya':
-      case 'Cari resource':
-        page = SupplyListingPage(
-          api: api,
-          user: user,
-          onLogin: () => navigator.push<Json>(
-            MaterialPageRoute(builder: (_) => AccountPage(api: api)),
-          ),
-          onClaim: (listingId) => navigator.push<void>(MaterialPageRoute(
-            builder: (_) => Scaffold(
-              appBar: AppBar(title: const Text('Reservasi')),
-              body: ReservationInboxPage(
-                service: _reservationService,
-                onBrowseListings: () => navigator.pop(),
-              ),
-            ),
-          )),
-        );
-        break;
-      case 'Request saya':
-      case 'Papan request':
-        page = RequestBoardPage(
-          service: RequestService(routeClient),
-          reservationService: ReservationService(routeClient),
-          mine: item == 'Request saya',
-          onBrowseListings: () => navigator.pop(),
-        );
-        break;
-      case 'Reservasi':
-        page = ReservationInboxPage(
-          service: _reservationService,
-          onBrowseListings: () => navigator.pop(),
-        );
-        break;
-      case 'Pickup':
-        page = PickupListPage(
-          pickupService: _pickupService,
-          reservationService: _reservationService,
-        );
-        break;
-      default:
-        return;
-    }
-
-    await navigator.pushReplacement<void, void>(MaterialPageRoute<void>(
-      builder: (_) => hasOwnScaffold
-          ? page
-          : Scaffold(
-              appBar: AppBar(title: Text(item)),
-              body: page,
-            ),
-    ));
-  }
+  void _routeAccountItem(String item) => _onMenuDestination(item);
 
 }
 
