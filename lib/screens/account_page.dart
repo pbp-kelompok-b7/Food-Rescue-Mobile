@@ -121,7 +121,7 @@ class _AccountPageState extends State<AccountPage> {
       value?.trim().isNotEmpty == true ? null : 'Wajib diisi.';
 
   bool get _canUseGoogle =>
-      !_profile && !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      !_profile && (kIsWeb || defaultTargetPlatform == TargetPlatform.android);
 
   Future<void> _initializeWebGoogle() async {
     try {
