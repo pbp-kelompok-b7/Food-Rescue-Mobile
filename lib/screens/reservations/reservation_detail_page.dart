@@ -12,6 +12,7 @@ import '../../services/pickup_service.dart';
 import '../../theme/app_spacing.dart';
 import '../../widgets/mobile_app_footer.dart';
 import '../../widgets/mobile_app_header.dart';
+import '../../widgets/required_reason_dialog.dart';
 
 import 'edit_reservation_page.dart';
 import 'reservation_widgets.dart';
@@ -109,56 +110,8 @@ class _ReservationDetailPageState extends State<ReservationDetailPage> {
     }
   }
 
-  Future<String?> _askReason(String title, String prompt) async {
-    final controller = TextEditingController();
-    String? errorText;
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, updateDialog) => AlertDialog(
-          title: Text(title),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(prompt),
-              const SizedBox(height: AppSpacing.medium),
-              TextField(
-                controller: controller,
-                autofocus: true,
-                maxLength: 1000,
-                maxLines: 3,
-                decoration: InputDecoration(
-                  labelText: 'Alasan',
-                  errorText: errorText,
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Kembali'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final value = controller.text.trim();
-                if (value.isEmpty) {
-                  updateDialog(() => errorText = 'Alasan wajib diisi.');
-                } else {
-                  Navigator.pop(dialogContext, value);
-                }
-              },
-              child: const Text('Lanjutkan'),
-            ),
-          ],
-        ),
-      ),
-    );
-    controller.dispose();
-    return result;
-  }
+  Future<String?> _askReason(String title, String prompt) =>
+      showRequiredReasonDialog(context, title: title, prompt: prompt);
 
   Future<void> _runAction(
     String action,

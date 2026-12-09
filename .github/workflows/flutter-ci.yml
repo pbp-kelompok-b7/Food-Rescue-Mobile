@@ -37,6 +37,10 @@ jobs:
           GOOGLE_SERVER_CLIENT_ID: ${{ vars.GOOGLE_SERVER_CLIENT_ID }}
         run: |
           args=(--release --no-pub)
+          if [[ -n "$API_BASE_URL" && ! "$API_BASE_URL" =~ ^https://[^/?#[:space:]]+/api/v1/?$ ]]; then
+            echo "::error::API_BASE_URL must be an HTTPS URL ending in /api/v1."
+            exit 1
+          fi
           for key in API_BASE_URL GOOGLE_WEB_CLIENT_ID GOOGLE_SERVER_CLIENT_ID; do
             if [[ -n "${!key}" ]]; then
               args+=("--dart-define=$key=${!key}")
@@ -44,6 +48,7 @@ jobs:
           done
           flutter build web "${args[@]}"
       - uses: actions/upload-artifact@v4
+        if: vars.API_BASE_URL != ''
         with:
           name: food-rescue-web
           path: build/web/

@@ -33,6 +33,14 @@ jobs:
           channel: stable
           flutter-version: '3.47.9'
           cache: true
+      - name: Validate API URL
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+        run: |
+          if [[ ! "$API_BASE_URL" =~ ^https://[^/?#[:space:]]+/api/v1/?$ ]]; then
+            echo "::error::Set API_BASE_URL to the production HTTPS URL ending in /api/v1."
+            exit 1
+          fi
       - run: flutter --version
       - run: flutter pub get
       - name: Analyze
@@ -66,12 +74,9 @@ jobs:
           GOOGLE_SERVER_CLIENT_ID: ${{ vars.GOOGLE_SERVER_CLIENT_ID }}
           API_BASE_URL: ${{ vars.API_BASE_URL }}
         run: |
-          args=(--release)
+          args=(--release "--dart-define=API_BASE_URL=$API_BASE_URL")
           if [[ -n "$GOOGLE_SERVER_CLIENT_ID" ]]; then
             args+=("--dart-define=GOOGLE_SERVER_CLIENT_ID=$GOOGLE_SERVER_CLIENT_ID")
-          fi
-          if [[ -n "$API_BASE_URL" ]]; then
-            args+=("--dart-define=API_BASE_URL=$API_BASE_URL")
           fi
           flutter build apk "${args[@]}"
       - name: Verify release signing certificate

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:food_rescue_mobile/api/api_client.dart';
+import 'package:food_rescue_mobile/api/api_exception.dart';
 import 'package:food_rescue_mobile/models/reservation.dart';
 import 'package:food_rescue_mobile/models/user_ref.dart';
 import 'package:food_rescue_mobile/screens/reservations/reservation_inbox_page.dart';
@@ -12,6 +13,7 @@ class _FakeReservationService extends ReservationService {
   _FakeReservationService() : super(ApiClient());
 
   final requests = <({String? role, String? status, String? sourceType})>[];
+  bool expired = false;
   ReservationPage page = const ReservationPage(count: 0, results: []);
 
   @override
@@ -23,6 +25,9 @@ class _FakeReservationService extends ReservationService {
     int? pageSize,
   }) async {
     requests.add((role: role, status: status, sourceType: sourceType));
+    if (expired) {
+      throw ApiException(statusCode: 401, message: 'Session expired');
+    }
     return this.page;
   }
 
@@ -32,6 +37,38 @@ class _FakeReservationService extends ReservationService {
 }
 
 void main() {
+  testWidgets('signs in again before reloading an expired reservation inbox', (
+    tester,
+  ) async {
+    final service = _FakeReservationService()..expired = true;
+    var signIns = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ReservationInboxPage(
+            service: service,
+            onBrowseListings: _ignoreBrowseListings,
+            onSignIn: () async {
+              signIns++;
+              service.expired = false;
+              return true;
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final signIn = find.text('Masuk kembali');
+    await tester.scrollUntilVisible(signIn, 150);
+    await tester.ensureVisible(signIn);
+    await tester.tap(signIn);
+    await tester.pumpAndSettle();
+
+    expect(signIns, 1);
+    expect(service.requests, hasLength(2));
+    expect(find.textContaining('Belum ada reservasi.'), findsOneWidget);
+  });
+
   testWidgets('shows an empty state when there are no reservations', (
     tester,
   ) async {
@@ -69,10 +106,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final inboxScroll = find.descendant(
-      of: find.byType(ReservationInboxPage),
-      matching: find.byType(Scrollable),
-    ).first;
+    final inboxScroll = find
+        .descendant(
+          of: find.byType(ReservationInboxPage),
+          matching: find.byType(Scrollable),
+        )
+        .first;
     await tester.scrollUntilVisible(
       find.text('Cari listing'),
       200,

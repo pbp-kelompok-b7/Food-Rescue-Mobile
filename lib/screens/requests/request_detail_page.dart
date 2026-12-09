@@ -119,6 +119,12 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
             child: ReservationInboxPage(
               onNavigate: widget.onNavigate,
               service: widget.reservationService,
+              onSignIn: () async {
+                final user =
+                    await (widget.onSignIn?.call() ??
+                        showRequestSignIn(context, widget.service));
+                return user != null;
+              },
               onBrowseListings: () => Navigator.of(context).pop(true),
             ),
           ),

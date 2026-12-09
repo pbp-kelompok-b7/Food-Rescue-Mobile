@@ -41,10 +41,6 @@ class RequestFormPage extends StatefulWidget {
 
 class _RequestFormPageState extends State<RequestFormPage> {
   final _form = GlobalKey<FormState>();
-  late final _title = TextEditingController(text: widget.initial?.title ?? '');
-  late final _description = TextEditingController(
-    text: widget.initial?.description ?? '',
-  );
   late final _quantity = TextEditingController(
     text: widget.initial == null
         ? null
@@ -74,8 +70,6 @@ class _RequestFormPageState extends State<RequestFormPage> {
 
   @override
   void dispose() {
-    _title.dispose();
-    _description.dispose();
     _quantity.dispose();
     _price.dispose();
     super.dispose();
@@ -102,8 +96,6 @@ class _RequestFormPageState extends State<RequestFormPage> {
       final price = _decimal(_price.text);
       final saved = await widget.service.save(
         original: widget.initial,
-        title: _title.text,
-        description: _description.text,
         resourceType: _resourceType!,
         category: _category!,
         intendedUse: _intendedUse!,
@@ -252,7 +244,8 @@ class _RequestFormPageState extends State<RequestFormPage> {
                 ? 'REQUEST / EDIT REQUEST'
                 : 'REQUEST / BUAT REQUEST',
             title: editing ? 'Perbarui kebutuhanmu.' : 'Lagi butuh apa?',
-            description: 'Jelaskan kebutuhan resource-mu.',
+            description:
+                'Pilih jenis resource, jumlah, dan batas waktu kebutuhanmu.',
           ),
           const SizedBox(height: AppSpacing.large),
           Card(
@@ -288,39 +281,6 @@ class _RequestFormPageState extends State<RequestFormPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          RequestLabeledField(
-            label: 'Judul request',
-            child: TextFormField(
-              key: const ValueKey('request-title'),
-              controller: _title,
-              enabled: !_saving,
-              maxLength: 160,
-              decoration: _formInput.copyWith(
-                hintText: 'Contoh: Ampas kopi untuk kebun komunitas',
-              ),
-              validator: (value) =>
-                  (widget.initial == null || widget.initial?.title != null) &&
-                      (value == null || value.trim().isEmpty)
-                  ? 'Isi judul request.'
-                  : null,
-            ),
-          ),
-          gap,
-          RequestLabeledField(
-            label: 'Deskripsi kebutuhan',
-            child: TextFormField(
-              key: const ValueKey('request-description'),
-              controller: _description,
-              enabled: !_saving,
-              minLines: 3,
-              maxLines: 5,
-              decoration: _formInput.copyWith(
-                hintText:
-                    'Jelaskan resource yang dibutuhkan dan penggunaannya.',
-              ),
-            ),
-          ),
-          gap,
           Text('Resource yang dibutuhkan', style: theme.textTheme.titleLarge),
           gap,
           _resourceTypeChoices(options.resourceTypes),
