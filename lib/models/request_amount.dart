@@ -11,17 +11,3 @@ BigInt? requestDecimalAmount(String? value, {required int places}) {
   if (fraction.length > places) return null;
   return BigInt.parse('${match[1]}${fraction.padRight(places, '0')}');
 }
-
-/// Parses a positive resource quantity in thousandths when its unit precision
-/// is valid. Only kilograms may contain a fractional quantity.
-BigInt? resourceQuantityAmount(String? value, {required String unit}) {
-  final amount = requestDecimalAmount(
-    requestDecimalInput(value ?? ''),
-    places: 3,
-  );
-  if (amount == null || amount <= BigInt.zero) return null;
-  if (unit.toLowerCase() != 'kg' && amount % BigInt.from(1000) != BigInt.zero) {
-    return null;
-  }
-  return amount;
-}
