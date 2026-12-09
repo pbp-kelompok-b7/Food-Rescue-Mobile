@@ -14,6 +14,7 @@ import '../../widgets/mobile_app_header.dart';
 
 import 'edit_reservation_page.dart';
 import 'reservation_widgets.dart';
+import '../pickups/schedule_pickup_page.dart';
 
 typedef WhatsAppLauncher = Future<bool> Function(Uri uri);
 
@@ -706,6 +707,37 @@ class _ReservationDetailPageState extends State<ReservationDetailPage> {
     _ => status,
   };
 
+  Future<void> _openSchedulePickup(Reservation reservation) async {
+    final viewerId = _viewer?.id;
+    final terms = reservation.acceptedSnapshot ?? reservation.terms;
+    final deadline = DateTime.tryParse(terms.resourceDeadline ?? '');
+    if (viewerId != reservation.provider.id ||
+        reservation.status != ReservationStatus.accepted ||
+        reservation.pickup != null ||
+        deadline == null) {
+      return;
+    }
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => SchedulePickupPage(
+          reservationId: reservation.id,
+          currentUserId: viewerId!,
+          providerId: reservation.provider.id,
+          receiverId: reservation.receiver.id,
+          reservationStatus: reservation.status,
+          pickupExists: reservation.pickup != null,
+          contactsReady:
+              _viewer?.whatsappNumber?.trim().isNotEmpty == true &&
+              reservation.contact?.whatsappNumber?.trim().isNotEmpty == true,
+          resourceDeadline: deadline,
+          location: terms.location ?? const <String, dynamic>{},
+        ),
+      ),
+    );
+    if (mounted) await _load();
+  }
+
   Widget _acceptedActions(
     BuildContext context,
     Reservation reservation, {
@@ -722,6 +754,8 @@ class _ReservationDetailPageState extends State<ReservationDetailPage> {
     final pickupStatus = reservation.pickup == null
         ? 'Belum dijadwalkan'
         : _pickupStatusLabel(reservation.pickup!.status);
+    final isProvider = !isReceiver && _viewer?.id == reservation.provider.id;
+    final deadline = DateTime.tryParse(terms.resourceDeadline ?? '');
 
     return _sectionCard(
       context: context,
@@ -733,6 +767,16 @@ class _ReservationDetailPageState extends State<ReservationDetailPage> {
             'Jadwal pickup',
             formatDateTime(reservation.pickup!.scheduledAt),
           ),
+        if (isProvider && reservation.pickup == null && deadline != null) ...[
+          const SizedBox(height: AppSpacing.medium),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: () => _openSchedulePickup(reservation),
+              child: const Text('Atur jadwal pickup'),
+            ),
+          ),
+        ],
         Text(
           'Hubungi ${isReceiver ? reservation.provider.displayName : reservation.receiver.displayName} untuk menentukan waktu. Provider akan mencatat jadwalnya.',
           style: theme.textTheme.bodyLarge?.copyWith(

@@ -123,6 +123,43 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('provider can open schedule pickup from accepted reservation', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final service = _FakeReservationService(
+      _pendingReservation(),
+      const UserRef(
+        id: 1,
+        displayName: 'Dapur Bu Rani',
+        whatsappNumber: '+628111111111',
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: ReservationDetailPage(id: 24, service: service)),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Terima claim'));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Atur jadwal pickup'),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Atur jadwal pickup'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Atur pickup'), findsWidgets);
+    expect(find.text('Simpan jadwal'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('shows when the signed-in user has no WhatsApp number', (
     tester,
   ) async {
@@ -161,7 +198,7 @@ Reservation _pendingReservation() {
     quantity: '4.000',
     unit: 'box',
     mode: 'DONATE',
-    resourceDeadline: DateTime(2026, 10, 18, 10).toIso8601String(),
+    resourceDeadline: DateTime(2027, 10, 18, 10).toIso8601String(),
   );
   return Reservation(
     id: 24,

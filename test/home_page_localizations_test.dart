@@ -28,18 +28,20 @@ void main() {
     expect(tester.getSize(find.byType(AppBar)).width, 480);
     await tester.tap(find.byTooltip('Buka navigasi'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(ListTile, 'Reservasi saya'), findsNothing);
+    expect(find.widgetWithText(ListTile, 'Reservasi'), findsNothing);
     await tester.tap(find.byTooltip('Akun saya'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Reservasi saya'));
+    await tester.tap(find.widgetWithText(ListTile, 'Reservasi'));
     await tester.pumpAndSettle();
 
     expect(find.text('Reservasi saya'), findsOneWidget);
     expect(find.byTooltip('Akun saya'), findsOneWidget);
-    final reservationScroll = find.descendant(
-      of: find.byType(ReservationInboxPage),
-      matching: find.byType(Scrollable),
-    ).first;
+    final reservationScroll = find
+        .descendant(
+          of: find.byType(ReservationInboxPage),
+          matching: find.byType(Scrollable),
+        )
+        .first;
     await tester.scrollUntilVisible(
       find.text('Periksa kondisi sebelum reservasi.'),
       240,

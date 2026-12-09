@@ -96,7 +96,7 @@ class MobileAppFooter extends StatelessWidget {
                           ('Daftar', onRegister ?? onHome),
                         ],
                   ),
-                ],
+                ),
               ],
             ),
             const SizedBox(height: AppSpacing.extraLarge),
