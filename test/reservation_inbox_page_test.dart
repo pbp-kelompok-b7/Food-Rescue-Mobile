@@ -56,10 +56,37 @@ void main() {
 
     expect(service.requests.last.role, 'provider');
   });
+
+  testWidgets('opens the supply listing module from the claim action', (
+    tester,
+  ) async {
+    var openedListings = false;
+    await tester.pumpWidget(
+      _app(
+        _FakeReservationService(),
+        onBrowseListings: () => openedListings = true,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Cari listing'));
+
+    expect(openedListings, isTrue);
+  });
 }
 
-Widget _app(ReservationService service) {
+Widget _app(
+  ReservationService service, {
+  VoidCallback onBrowseListings = _ignoreBrowseListings,
+}) {
   return MaterialApp(
-    home: Scaffold(body: ReservationInboxPage(service: service)),
+    home: Scaffold(
+      body: ReservationInboxPage(
+        service: service,
+        onBrowseListings: onBrowseListings,
+      ),
+    ),
   );
 }
+
+void _ignoreBrowseListings() {}

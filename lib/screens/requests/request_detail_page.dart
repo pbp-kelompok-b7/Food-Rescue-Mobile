@@ -23,6 +23,7 @@ class RequestDetailPage extends StatefulWidget {
     this.owned = false,
     this.onChanged,
     this.onSignIn,
+    this.onBrowseListings,
   });
 
   final int requestId;
@@ -31,6 +32,7 @@ class RequestDetailPage extends StatefulWidget {
   final bool owned;
   final void Function({required bool removed})? onChanged;
   final Future<UserRef?> Function()? onSignIn;
+  final VoidCallback? onBrowseListings;
 
   @override
   State<RequestDetailPage> createState() => _RequestDetailPageState();
@@ -101,7 +103,7 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
   }
 
   Future<void> _openReservations() async {
-    await Navigator.of(context).push<void>(
+    final browseListings = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (context) => Scaffold(
           appBar: requestAppBar(context, page: 'Reservasi saya'),
@@ -109,7 +111,10 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: requestMobileWidth),
-                child: ReservationInboxPage(service: widget.reservationService),
+                child: ReservationInboxPage(
+                  service: widget.reservationService,
+                  onBrowseListings: () => Navigator.of(context).pop(true),
+                ),
               ),
             ),
           ),
@@ -117,6 +122,10 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
       ),
     );
     if (!mounted) return;
+    if (browseListings == true && widget.onBrowseListings != null) {
+      widget.onBrowseListings!();
+      return;
+    }
     _reload();
     widget.onChanged?.call(removed: false);
   }

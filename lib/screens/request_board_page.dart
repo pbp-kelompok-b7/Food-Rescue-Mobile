@@ -22,6 +22,7 @@ class RequestBoardPage extends StatefulWidget {
     this.reservationService,
     this.mine = false,
     this.onSignIn,
+    this.onBrowseListings,
     this.footer,
   });
 
@@ -29,6 +30,7 @@ class RequestBoardPage extends StatefulWidget {
   final ReservationService? reservationService;
   final bool mine;
   final Future<UserRef?> Function()? onSignIn;
+  final VoidCallback? onBrowseListings;
   final Widget? footer;
 
   @override
@@ -130,6 +132,7 @@ class RequestBoardPageState extends State<RequestBoardPage> {
           reservationService: _reservationService,
           owned: widget.mine,
           onSignIn: widget.onSignIn,
+          onBrowseListings: widget.onBrowseListings,
           onChanged: ({required removed}) => _reload(page: removed ? 1 : null),
         ),
       ),
@@ -147,6 +150,7 @@ class RequestBoardPageState extends State<RequestBoardPage> {
               reservationService: _reservationService,
               mine: true,
               onSignIn: widget.onSignIn,
+              onBrowseListings: widget.onBrowseListings,
             ),
           ),
         ),

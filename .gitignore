@@ -50,3 +50,8 @@ app.*.map.json
 # Android Gradle build output
 /android/build/
 /android/.gradle/
+
+# Private Android signing material
+*.jks
+*.keystore
+key.properties

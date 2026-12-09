@@ -4,6 +4,7 @@ import 'package:food_rescue_mobile/api/api_client.dart';
 import 'package:food_rescue_mobile/api/api_exception.dart';
 import 'package:food_rescue_mobile/screens/request_board_page.dart';
 import 'package:food_rescue_mobile/services/request_service.dart';
+import 'package:food_rescue_mobile/services/reservation_service.dart';
 
 class _RequestActionsClient extends ApiClient {
   final calls = <String>[];
@@ -41,6 +42,13 @@ class _RequestActionsClient extends ApiClient {
       };
     }
     if (path == '/requests/12/') return Map.of(_request);
+    if (path == '/reservations/') return {'count': 0, 'results': []};
+    if (path == '/auth/session/') {
+      return {
+        'authenticated': true,
+        'user': {'id': 1, 'display_name': 'Pemilik'},
+      };
+    }
     if (path == '/auth/csrf/') return {'csrf_token': 'test-token'};
     throw StateError('Unexpected GET $path');
   }
@@ -81,8 +89,9 @@ class _RequestActionsClient extends ApiClient {
 
 Future<void> _openOwnedRequest(
   WidgetTester tester,
-  _RequestActionsClient client,
-) async {
+  _RequestActionsClient client, {
+  VoidCallback? onBrowseListings,
+}) async {
   tester.view.physicalSize = const Size(1280, 1200);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -90,7 +99,12 @@ Future<void> _openOwnedRequest(
   await tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
-        body: RequestBoardPage(service: RequestService(client), mine: true),
+        body: RequestBoardPage(
+          service: RequestService(client),
+          reservationService: ReservationService(client),
+          mine: true,
+          onBrowseListings: onBrowseListings,
+        ),
       ),
     ),
   );
@@ -120,6 +134,22 @@ Future<void> _fillReason(WidgetTester tester) => tester.enterText(
 );
 
 void main() {
+  testWidgets(
+    'Cari listing from request reservations invokes Supply navigation',
+    (tester) async {
+      var navigated = false;
+      await _openOwnedRequest(
+        tester,
+        _RequestActionsClient(),
+        onBrowseListings: () => navigated = true,
+      );
+      await _tap(tester, 'Buka Reservasi');
+      await _tap(tester, 'Cari listing');
+      expect(navigated, isTrue);
+      expect(find.text('Cari listing'), findsNothing);
+    },
+  );
+
   testWidgets('closing requires a reason and refreshes detail and own list', (
     tester,
   ) async {

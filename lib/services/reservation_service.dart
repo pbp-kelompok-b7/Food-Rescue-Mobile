@@ -65,6 +65,20 @@ class ReservationService {
     return data as Map<String, dynamic>;
   }
 
+  /// `GET /requests/` — public requests accepting offers.
+  Future<Map<String, dynamic>> browseRequests({
+    String? search,
+    int page = 1,
+  }) async {
+    final query = <String, dynamic>{'page': page, 'page_size': 20};
+    if (search != null && search.isNotEmpty) query['q'] = search;
+    final data = await _client.get('/requests/', query: query);
+    if (data is! Map<String, dynamic> || data['results'] is! List) {
+      throw const FormatException('Unexpected request list response.');
+    }
+    return data;
+  }
+
   /// `POST /listings/{listingId}/claims/` — claim a supply listing. The body
   /// carries only `quantity`; the backend derives the rest from the listing.
   Future<Reservation> claimListing({
