@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path_provider/path_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../api/api_client.dart';
 import '../../api/api_exception.dart';
@@ -302,12 +303,12 @@ class _PickupDetailPageState extends State<PickupDetailPage> {
                 _secondaryAction(
                   context,
                   'Hubungi ${isReceiver ? 'provider' : 'receiver'}',
-                  widget.onContactCounterparty,
+                  widget.onContactCounterparty ?? _contactCounterparty,
                   disabled: _busy,
                 ),
               ],
               const SizedBox(height: AppSpacing.large),
-              _secondaryAction(context, 'Buka lokasi', widget.onOpenLocation,
+              _secondaryAction(context, 'Buka lokasi', widget.onOpenLocation ?? _openLocation,
                 disabled: _busy),
               const SizedBox(height: AppSpacing.large),
               _secondaryAction(
@@ -339,7 +340,7 @@ class _PickupDetailPageState extends State<PickupDetailPage> {
               // Terminal pickups still expose the reservation history, as on
               // the web detail page.
               const SizedBox(height: AppSpacing.large),
-              _secondaryAction(context, 'Buka lokasi', widget.onOpenLocation,
+              _secondaryAction(context, 'Buka lokasi', widget.onOpenLocation ?? _openLocation,
                 disabled: _busy),
               const SizedBox(height: AppSpacing.large),
               _secondaryAction(
@@ -358,10 +359,10 @@ class _PickupDetailPageState extends State<PickupDetailPage> {
                   reservation!.contact?.whatsappNumber?.isNotEmpty == true) ...[
                 const SizedBox(height: AppSpacing.medium),
                 _secondaryAction(context, 'Hubungi ${isReceiver ? 'provider' : 'receiver'}',
-                  widget.onContactCounterparty, disabled: _busy),
+                  widget.onContactCounterparty ?? _contactCounterparty, disabled: _busy),
               ],
               const SizedBox(height: AppSpacing.medium),
-              _secondaryAction(context, 'Buka lokasi', widget.onOpenLocation,
+              _secondaryAction(context, 'Buka lokasi', widget.onOpenLocation ?? _openLocation,
                 disabled: _busy),
               const SizedBox(height: AppSpacing.large),
               _secondaryAction(
@@ -396,6 +397,45 @@ class _PickupDetailPageState extends State<PickupDetailPage> {
   }
 
   static const _moduleDestinations = ['Cari resource', 'Papan request'];
+
+  Future<void> _contactCounterparty() async {
+    final contact = reservation?.contact;
+    final rawUrl = contact?.whatsappUrl;
+    final number = contact?.whatsappNumber?.replaceAll(RegExp(r'\D'), '');
+    final uri = rawUrl != null && rawUrl.isNotEmpty
+        ? Uri.tryParse(rawUrl)
+        : number == null || number.isEmpty
+            ? null
+            : Uri.https('wa.me', '/$number');
+    await _openExternal(uri, 'Kontak WhatsApp tidak tersedia.');
+  }
+
+  Future<void> _openLocation() async {
+    final latitude = num.tryParse(pickup.location['latitude']?.toString() ?? '');
+    final longitude = num.tryParse(pickup.location['longitude']?.toString() ?? '');
+    final uri = latitude != null && longitude != null
+        ? Uri.parse('https://www.openstreetmap.org/?mlat=$latitude&mlon=$longitude#map=16/$latitude/$longitude')
+        : Uri.https('www.openstreetmap.org', '/search', {
+            'query': pickupLocationLabel(pickup.location),
+          });
+    await _openExternal(uri, 'Lokasi pickup tidak dapat dibuka.');
+  }
+
+  Future<void> _openExternal(Uri? uri, String errorMessage) async {
+    var opened = false;
+    try {
+      if (uri != null && uri.hasScheme) {
+        opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
+    } catch (error) {
+      debugPrint('Gagal membuka tautan pickup: $error');
+    }
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(errorMessage)),
+      );
+    }
+  }
 
   void _onMenuDestination(String destination) {
     setState(() => _menuOpen = false);
@@ -772,10 +812,13 @@ class _PickupDetailPageState extends State<PickupDetailPage> {
           onLogin: () => navigator.push<Json>(
             MaterialPageRoute(builder: (_) => AccountPage(api: api)),
           ),
-          onClaim: () => navigator.push<void>(MaterialPageRoute(
+          onClaim: (listingId) => navigator.push<void>(MaterialPageRoute(
             builder: (_) => Scaffold(
               appBar: AppBar(title: const Text('Reservasi')),
-              body: ReservationInboxPage(service: _reservationService),
+              body: ReservationInboxPage(
+                service: _reservationService,
+                onBrowseListings: () => navigator.pop(),
+              ),
             ),
           )),
         );
@@ -786,10 +829,14 @@ class _PickupDetailPageState extends State<PickupDetailPage> {
           service: RequestService(routeClient),
           reservationService: ReservationService(routeClient),
           mine: item == 'Request saya',
+          onBrowseListings: () => navigator.pop(),
         );
         break;
       case 'Reservasi':
-        page = ReservationInboxPage(service: _reservationService);
+        page = ReservationInboxPage(
+          service: _reservationService,
+          onBrowseListings: () => navigator.pop(),
+        );
         break;
       case 'Pickup':
         page = PickupListPage(
