@@ -11,6 +11,7 @@ import 'account_page.dart';
 import 'landing_page.dart';
 import 'pickups/pickup_page.dart';
 import 'request_board_page.dart';
+import 'reservations/claim_form_page.dart';
 import 'reservations/reservation_inbox_page.dart';
 import 'supply_listing_page.dart';
 
@@ -64,6 +65,7 @@ class _HomePageState extends State<HomePage> {
   bool _checkingSession = true;
   bool _loggingOut = false;
   int _supplyRevision = 0;
+  int _reservationRevision = 0;
 
   @override
   void initState() {
@@ -146,10 +148,21 @@ class _HomePageState extends State<HomePage> {
           api: widget.api,
           user: _user,
           onLogin: _openAccount,
-          onClaim: () => _open(_Destination.reservations),
+          onClaim: _claimListing,
         ),
       ),
     );
+  }
+
+  Future<void> _claimListing(int listingId) async {
+    _open(_Destination.reservations);
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) =>
+            ClaimFormPage(listingId: listingId, service: _reservationService),
+      ),
+    );
+    if (mounted) setState(() => _reservationRevision++);
   }
 
   @override
@@ -266,7 +279,7 @@ class _HomePageState extends State<HomePage> {
                           api: widget.api,
                           user: _user,
                           onLogin: _openAccount,
-                          onClaim: () => _open(_Destination.reservations),
+                          onClaim: _claimListing,
                           footer: footer,
                         )
                       else
@@ -277,8 +290,10 @@ class _HomePageState extends State<HomePage> {
                       ),
                       if (_visited.contains(_Destination.reservations))
                         ReservationInboxPage(
+                          key: ValueKey(_reservationRevision),
                           service: _reservationService,
                           footer: const TransactionFooter(),
+                          onBrowseListings: () => _open(_Destination.supply),
                         )
                       else
                         const SizedBox.shrink(),

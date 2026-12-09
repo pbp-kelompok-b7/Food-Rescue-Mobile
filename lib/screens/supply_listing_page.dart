@@ -19,7 +19,7 @@ class SupplyListingPage extends StatefulWidget {
   final FoodRescueApi api;
   final Json? user;
   final Future<Json?> Function() onLogin;
-  final VoidCallback onClaim;
+  final Future<void> Function(int listingId) onClaim;
   final Widget? footer;
 
   @override
@@ -825,7 +825,7 @@ class SupplyDetailPage extends StatefulWidget {
   final FoodRescueApi api;
   final Json? user;
   final Future<Json?> Function() onLogin;
-  final VoidCallback onClaim;
+  final Future<void> Function(int listingId) onClaim;
   @override
   State<SupplyDetailPage> createState() => _SupplyDetailState();
 }
@@ -1051,8 +1051,9 @@ class _SupplyDetailState extends State<SupplyDetailPage> {
                             user['id']?.toString()) {
                           return;
                         }
+                        final listingId = int.parse(widget.id);
                         Navigator.pop(context);
-                        widget.onClaim();
+                        await widget.onClaim(listingId);
                       },
                       child: Text(
                         _user == null
