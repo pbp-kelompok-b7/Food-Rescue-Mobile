@@ -435,3 +435,33 @@ Dalam pengerjaan Food Rescue Mobile, saya menggunakan Codex sebagai alat bantu u
 - Memeriksa requirement tugas terkait APK dan GitHub Release, mengoreksi perubahan workflow, serta menjalankan workflow rilis dengan pilihan build dan publish yang sesuai.
 
 Referensi log chat: https://chatgpt.com/share/6b19890f-fa30-83ec-8b54-fc24331b1c10
+
+### Nabila Oktavia Ramadhani — 2506593613
+
+#### Overview
+
+Dalam pengerjaan Food Rescue Mobile, saya menggunakan Codex sebagai alat bantu untuk mengembangkan dan menyempurnakan modul Pickup & Fulfillment di Flutter. Codex membantu saya menerapkan desain ke halaman mobile, menghubungkan aplikasi dengan API Django, serta meninjau alur dan perubahan kode agar tetap sesuai dengan kebutuhan proyek.
+
+#### Strategi Prompting
+
+- Saya mengerjakan modul secara bertahap, mulai dari daftar dan detail pickup, lalu integrasi API dan alur penjadwalan.
+- Saya memberikan konteks dari desain Figma dan halaman di Food Rescue versi website.
+- Saat meminta perbaikan, saya menjelaskan perilaku yang diharapkan dan memberikan acuan ke direktori frontend versi website dan backend Django.
+- Saya meminta perubahan mengikuti struktur proyek dan shared foundation, kemudian meninjau kembali alur dan perubahan kode sebelum menggabungkannya.
+
+#### Keterbatasan AI
+
+- Hasil awal masih perlu disesuaikan agar tampilan dan alur pickup konsisten dengan desain versi website dan Figma.
+- Saran AI tidak selalu cukup memahami aturan bisnis pickup, seperti siapa yang boleh menjadwalkan, kapan jadwal harus dibuat, dan bagaimana batas waktu resource berlaku.
+- Integrasi tanggal dan waktu perlu diperiksa dengan cermat karena aplikasi menampilkan waktu WIB, sedangkan data dari API menggunakan timestamp.
+
+#### Perbaikan Manual
+
+- Memeriksa kembali syarat penjadwalan agar hanya provider pada reservasi yang diterima dan masih berlaku yang dapat membuat pickup.
+- Menyesuaikan validasi tanggal dan waktu supaya jadwal berada di masa depan dan sebelum batas waktu resource, serta memastikan tampilan dan pengiriman waktu mengikuti WIB.
+- Meninjau payload dan data lokasi dari kesepakatan reservasi, lalu memperbaiki pesan untuk kondisi ketika akses, kontak, atau data yang diperlukan belum tersedia.
+- Mengecek ulang navigasi dan tampilan daftar, detail, serta formulir terhadap desain aplikasi dan pola komponen yang sudah digunakan.
+
+Referensi log chat:
+- https://chatgpt.com/s/cx_6b1922426c6c8191994063e32fd7962f
+- https://chatgpt.com/s/cx_6b198a9c5768819182847f0d58e48629
