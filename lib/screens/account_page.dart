@@ -103,11 +103,14 @@ class _AccountPageState extends State<AccountPage> {
   bool get _canUseGoogle =>
       !_profile &&
       !kIsWeb &&
-      defaultTargetPlatform == TargetPlatform.android &&
-      _serverClientId.isNotEmpty;
+      defaultTargetPlatform == TargetPlatform.android;
 
   Future<void> _google() async {
     if (_working) return;
+    if (_serverClientId.isEmpty) {
+      setState(() => _error = 'Google Sign-In belum dikonfigurasi. Gunakan email dan kata sandi.');
+      return;
+    }
     setState(() {
       _working = true;
       _error = null;
@@ -164,6 +167,7 @@ class _AccountPageState extends State<AccountPage> {
             if (_canUseGoogle) ...[
               OutlinedButton.icon(
                 onPressed: _working ? null : _google,
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                 icon: Image.asset(
                   'assets/design/google.png',
                   width: 18,
@@ -173,7 +177,16 @@ class _AccountPageState extends State<AccountPage> {
               ),
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 12),
-                child: Center(child: Text('atau gunakan email')),
+                child: Row(
+                  children: [
+                    Expanded(child: Divider()),
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 8),
+                      child: Text('atau gunakan email'),
+                    ),
+                    Expanded(child: Divider()),
+                  ],
+                ),
               ),
             ],
             Form(
