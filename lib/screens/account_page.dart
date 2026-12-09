@@ -16,11 +16,19 @@ class AccountPage extends StatefulWidget {
     required this.api,
     this.user,
     this.register = false,
+    this.header,
+    this.footer,
+    this.onLogout,
+    this.onDashboard,
   });
 
   final FoodRescueApi api;
   final Json? user;
   final bool register;
+  final PreferredSizeWidget? header;
+  final Widget? footer;
+  final Future<void> Function()? onLogout;
+  final VoidCallback? onDashboard;
 
   @override
   State<AccountPage> createState() => _AccountPageState();
@@ -78,7 +86,7 @@ class _AccountPageState extends State<AccountPage> {
     });
     final contact = <String, dynamic>{
       'display_name': _name.text.trim(),
-      'whatsapp_number': _phone.text.trim().isEmpty ? null : _phone.text.trim(),
+      'whatsapp_number': normalizeWhatsapp(_phone.text),
     };
     try {
       if (_profile) {
@@ -113,21 +121,32 @@ class _AccountPageState extends State<AccountPage> {
       value?.trim().isNotEmpty == true ? null : 'Wajib diisi.';
 
   bool get _canUseGoogle =>
-      !_profile &&
-      (kIsWeb || defaultTargetPlatform == TargetPlatform.android);
+      !_profile && (kIsWeb || defaultTargetPlatform == TargetPlatform.android);
 
   Future<void> _initializeWebGoogle() async {
     try {
       final google = GoogleSignIn.instance;
-      await (_googleInitialization ??= google.initialize(clientId: _serverClientId));
+      await (_googleInitialization ??= google.initialize(
+        clientId: _serverClientId,
+      ));
       if (!mounted) return;
-      _googleEvents = google.authenticationEvents.listen((event) {
-        if (event is GoogleSignInAuthenticationEventSignIn && mounted && !_working) {
-          unawaited(_completeWebGoogle(event.user));
-        }
-      }, onError: (Object error) {
-        if (mounted) setState(() => _error = 'Google Sign-In gagal. Coba lagi atau gunakan email.');
-      });
+      _googleEvents = google.authenticationEvents.listen(
+        (event) {
+          if (event is GoogleSignInAuthenticationEventSignIn &&
+              mounted &&
+              !_working) {
+            unawaited(_completeWebGoogle(event.user));
+          }
+        },
+        onError: (Object error) {
+          if (mounted) {
+            setState(
+              () => _error =
+                  'Google Sign-In gagal. Coba lagi atau gunakan email.',
+            );
+          }
+        },
+      );
       setState(() => _webGoogleReady = true);
     } catch (_) {
       if (mounted) setState(() => _webGoogleFailed = true);
@@ -151,7 +170,11 @@ class _AccountPageState extends State<AccountPage> {
     } on ApiFailure catch (error) {
       if (mounted) setState(() => _error = error.message);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Google Sign-In gagal. Coba lagi atau gunakan email.');
+      if (mounted) {
+        setState(
+          () => _error = 'Google Sign-In gagal. Coba lagi atau gunakan email.',
+        );
+      }
     } finally {
       if (mounted) setState(() => _working = false);
     }
@@ -160,7 +183,10 @@ class _AccountPageState extends State<AccountPage> {
   Future<void> _google() async {
     if (_working) return;
     if (_serverClientId.isEmpty) {
-      setState(() => _error = 'Google Sign-In belum dikonfigurasi. Gunakan email dan kata sandi.');
+      setState(
+        () => _error =
+            'Google Sign-In belum dikonfigurasi. Gunakan email dan kata sandi.',
+      );
       return;
     }
     setState(() {
@@ -201,174 +227,271 @@ class _AccountPageState extends State<AccountPage> {
         ? 'Buat akun'
         : 'Selamat datang kembali';
     return Scaffold(
-      appBar: AppBar(title: const Text('food rescue')),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.large),
-          children: [
-            Text(title, style: Theme.of(context).textTheme.headlineLarge),
-            const SizedBox(height: 8),
-            Text(
-              _profile
-                  ? 'Atur profil dan kontak untuk reservasi.'
-                  : _register
-                  ? 'Mulai berbagi dan menemukan resource.'
-                  : 'Masuk untuk melanjutkan aktivitasmu.',
-            ),
-            const SizedBox(height: 24),
-            if (_canUseGoogle) ...[
-              if (kIsWeb && _webGoogleReady)
-                IgnorePointer(
-                  ignoring: _working,
-                  child: Opacity(
-                    opacity: _working ? 0.5 : 1,
-                    child: Center(child: google_web.renderButton()),
+      appBar: widget.header ?? AppBar(title: const Text('food rescue')),
+      body: Stack(
+        children: [
+          SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.all(AppSpacing.large),
+              children: [
+                if (_profile)
+                  TextButton.icon(
+                    onPressed:
+                        widget.onDashboard ?? () => Navigator.pop(context),
+                    icon: const Icon(Icons.arrow_back, size: 16),
+                    label: const Text('Kembali ke Dashboard'),
                   ),
-                )
-              else
-              OutlinedButton.icon(
-                onPressed: _working || (kIsWeb && _serverClientId.isNotEmpty && !_webGoogleFailed)
-                    ? null
-                    : kIsWeb
-                    ? () => setState(() => _error = _serverClientId.isEmpty
-                        ? 'Google Sign-In belum dikonfigurasi. Gunakan email dan kata sandi.'
-                        : 'Google Sign-In gagal dimuat. Muat ulang halaman atau gunakan email.')
-                    : _google,
-                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                icon: Image.asset(
-                  'assets/design/google.png',
-                  width: 18,
-                  height: 18,
+                Text(title, style: Theme.of(context).textTheme.headlineLarge),
+                const SizedBox(height: 8),
+                Text(
+                  _profile
+                      ? 'Atur profil dan kontak untuk reservasi.'
+                      : _register
+                      ? 'Mulai berbagi dan menemukan resource.'
+                      : 'Masuk untuk melanjutkan aktivitasmu.',
                 ),
-                label: const Text('Lanjutkan dengan Google'),
-              ),
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: Row(
-                  children: [
-                    Expanded(child: Divider()),
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 8),
-                      child: Text('atau gunakan email'),
+                const SizedBox(height: 24),
+                if (_canUseGoogle) ...[
+                  if (kIsWeb && _webGoogleReady)
+                    IgnorePointer(
+                      ignoring: _working,
+                      child: Opacity(
+                        opacity: _working ? 0.5 : 1,
+                        child: Center(child: google_web.renderButton()),
+                      ),
+                    )
+                  else
+                    OutlinedButton.icon(
+                      onPressed:
+                          _working ||
+                              (kIsWeb &&
+                                  _serverClientId.isNotEmpty &&
+                                  !_webGoogleFailed)
+                          ? null
+                          : kIsWeb
+                          ? () => setState(
+                              () => _error = _serverClientId.isEmpty
+                                  ? 'Google Sign-In belum dikonfigurasi. Gunakan email dan kata sandi.'
+                                  : 'Google Sign-In gagal dimuat. Muat ulang halaman atau gunakan email.',
+                            )
+                          : _google,
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                      icon: Image.asset(
+                        'assets/design/google.png',
+                        width: 18,
+                        height: 18,
+                      ),
+                      label: const Text('Lanjutkan dengan Google'),
                     ),
-                    Expanded(child: Divider()),
-                  ],
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Row(
+                      children: [
+                        Expanded(child: Divider()),
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 8),
+                          child: Text('atau gunakan email'),
+                        ),
+                        Expanded(child: Divider()),
+                      ],
+                    ),
+                  ),
+                ],
+                Form(
+                  key: _form,
+                  child: Column(
+                    spacing: 16,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_profile)
+                        Text(
+                          'Informasi dasar',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      if (_profile || _register)
+                        TextFormField(
+                          controller: _name,
+                          validator: _required,
+                          maxLength: 100,
+                          decoration: InputDecoration(
+                            labelText: 'Nama',
+                            errorText: _errors['display_name'],
+                          ),
+                        ),
+                      TextFormField(
+                        controller: _email,
+                        readOnly: _profile,
+                        keyboardType: TextInputType.emailAddress,
+                        autofillHints: const [AutofillHints.email],
+                        validator: (value) =>
+                            RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+                                .hasMatch(value?.trim() ?? '')
+                            ? null
+                            : 'Masukkan email yang valid.',
+                        decoration: InputDecoration(
+                          labelText: 'Email',
+                          hintText: 'nama@contoh.com',
+                          errorText: _errors['email'],
+                        ),
+                      ),
+                      if (!_profile)
+                        TextFormField(
+                          controller: _password,
+                          obscureText: !_showPassword,
+                          maxLength: 128,
+                          validator: (value) =>
+                              _register && (value?.length ?? 0) < 8
+                              ? 'Gunakan minimal 8 karakter.'
+                              : _required(value),
+                          decoration: InputDecoration(
+                            labelText: 'Kata sandi',
+                            errorText: _errors['password'],
+                            suffixIcon: IconButton(
+                              tooltip: _showPassword
+                                  ? 'Sembunyikan kata sandi'
+                                  : 'Tampilkan kata sandi',
+                              onPressed: () => setState(
+                                () => _showPassword = !_showPassword,
+                              ),
+                              icon: Icon(
+                                _showPassword
+                                    ? Icons.visibility_off_outlined
+                                    : Icons.visibility_outlined,
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (_profile || _register)
+                        TextFormField(
+                          controller: _phone,
+                          keyboardType: TextInputType.phone,
+                          validator: (value) =>
+                              (value?.trim().isEmpty ?? true) ||
+                                  RegExp(r'^\+[1-9][0-9]{7,14}$')
+                                      .hasMatch(normalizeWhatsapp(value!) ?? '')
+                              ? null
+                              : 'Gunakan format internasional, misalnya +628123456789.',
+                          decoration: InputDecoration(
+                            labelText: 'Nomor WhatsApp (opsional)',
+                            hintText: '0812 3456 7890',
+                            helperText: 'Kontak dibuka setelah ACCEPTED.',
+                            errorText: _errors['whatsapp_number'],
+                          ),
+                        ),
+                      if (_error != null)
+                        Text(
+                          _error!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      FilledButton(
+                        onPressed: _working ? null : _submit,
+                        child: Text(
+                          _profile
+                              ? 'Simpan profil'
+                              : _register
+                              ? 'Daftar'
+                              : 'Masuk',
+                        ),
+                      ),
+                      if (!_profile)
+                        TextButton(
+                          onPressed: _working
+                              ? null
+                              : () => setState(() {
+                                  _register = !_register;
+                                  _errors = {};
+                                  _error = null;
+                                }),
+                          child: Text(
+                            _register
+                                ? 'Sudah punya akun? Masuk'
+                                : 'Belum punya akun? Daftar',
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-            Form(
-              key: _form,
-              child: Column(
-                spacing: 16,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (_profile || _register)
-                    TextFormField(
-                      controller: _name,
-                      validator: _required,
-                      maxLength: 100,
-                      decoration: InputDecoration(
-                        labelText: 'Nama',
-                        errorText: _errors['display_name'],
+                if (_profile) ...[
+                  const SizedBox(height: 20),
+                  const Card(
+                    child: Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Koordinasi via WhatsApp',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          SizedBox(height: 8),
+                          Text(
+                            'Kontak hanya dibuka setelah ACCEPTED. Provider menjadwalkan pickup setelah nomor WhatsApp kedua pihak lengkap.',
+                          ),
+                        ],
                       ),
                     ),
-                  TextFormField(
-                    controller: _email,
-                    readOnly: _profile,
-                    keyboardType: TextInputType.emailAddress,
-                    autofillHints: const [AutofillHints.email],
-                    validator: (value) =>
-                        RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
-                            .hasMatch(value?.trim() ?? '')
-                        ? null
-                        : 'Masukkan email yang valid.',
-                    decoration: InputDecoration(
-                      labelText: 'Email',
-                      hintText: 'nama@contoh.com',
-                      errorText: _errors['email'],
-                    ),
                   ),
-                  if (!_profile)
-                    TextFormField(
-                      controller: _password,
-                      obscureText: !_showPassword,
-                      maxLength: 128,
-                      validator: (value) =>
-                          _register && (value?.length ?? 0) < 8
-                          ? 'Gunakan minimal 8 karakter.'
-                          : _required(value),
-                      decoration: InputDecoration(
-                        labelText: 'Kata sandi',
-                        errorText: _errors['password'],
-                        suffixIcon: IconButton(
-                          tooltip: _showPassword
-                              ? 'Sembunyikan kata sandi'
-                              : 'Tampilkan kata sandi',
-                          onPressed: () =>
-                              setState(() => _showPassword = !_showPassword),
-                          icon: Icon(
-                            _showPassword
-                                ? Icons.visibility_off_outlined
-                                : Icons.visibility_outlined,
-                          ),
+                  const SizedBox(height: 12),
+                  OutlinedButton(
+                    onPressed: _working || widget.onLogout == null
+                        ? null
+                        : widget.onLogout,
+                    child: const Text('Keluar dari akun'),
+                  ),
+                  const Text(
+                    'Setelah keluar, kamu tetap bisa menjelajah sebagai tamu.',
+                  ),
+                ],
+                const SizedBox(height: 32),
+                ?widget.footer,
+              ],
+            ),
+          ),
+          if (_working)
+            Positioned.fill(
+              child: AbsorbPointer(
+                child: ColoredBox(
+                  color: Colors.black38,
+                  child: Center(
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _profile
+                                  ? 'Menyimpan profil…'
+                                  : _register
+                                  ? 'Membuat akun…'
+                                  : 'Sedang masuk…',
+                            ),
+                            const SizedBox(height: 16),
+                            const CircularProgressIndicator(),
+                            const SizedBox(height: 12),
+                            const Text('Memproses'),
+                          ],
                         ),
                       ),
                     ),
-                  if (_profile || _register)
-                    TextFormField(
-                      controller: _phone,
-                      keyboardType: TextInputType.phone,
-                      validator: (value) =>
-                          (value?.trim().isEmpty ?? true) ||
-                              RegExp(r'^\+[1-9][0-9]{7,14}$')
-                                  .hasMatch(value!.trim())
-                          ? null
-                          : 'Gunakan format internasional, misalnya +628123456789.',
-                      decoration: InputDecoration(
-                        labelText: 'WhatsApp (opsional)',
-                        errorText: _errors['whatsapp_number'],
-                      ),
-                    ),
-                  if (_error != null)
-                    Text(
-                      _error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  FilledButton(
-                    onPressed: _working ? null : _submit,
-                    child: Text(
-                      _working
-                          ? 'Memproses…'
-                          : _profile
-                          ? 'Simpan profil'
-                          : _register
-                          ? 'Daftar'
-                          : 'Masuk',
-                    ),
                   ),
-                  if (!_profile)
-                    TextButton(
-                      onPressed: _working
-                          ? null
-                          : () => setState(() {
-                              _register = !_register;
-                              _errors = {};
-                              _error = null;
-                            }),
-                      child: Text(
-                        _register
-                            ? 'Sudah punya akun? Masuk'
-                            : 'Belum punya akun? Daftar',
-                      ),
-                    ),
-                ],
+                ),
               ),
             ),
-          ],
-        ),
+        ],
       ),
     );
   }
+}
+
+String? normalizeWhatsapp(String value) {
+  final number = value.replaceAll(RegExp(r'[\s()-]'), '');
+  if (number.isEmpty) return null;
+  if (number.startsWith('0')) return '+62${number.substring(1)}';
+  if (number.startsWith('62')) return '+$number';
+  return number;
 }
