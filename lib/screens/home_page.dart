@@ -22,7 +22,8 @@ enum _Destination {
   supply('Cari resource'),
   requests('Papan request'),
   reservations('Reservasi'),
-  pickup('Pickup');
+  pickup('Pickup'),
+  myRequests('Request saya');
 
   const _Destination(this.label);
   final String label;
@@ -99,7 +100,8 @@ class _HomePageState extends State<HomePage> {
     setState(() {
       if (_user?['id'] != user?['id']) {
         _visited.removeAll(_activityDestinations);
-        if (_activityDestinations.contains(_destination)) {
+        if (_destination == _Destination.myRequests ||
+            _activityDestinations.contains(_destination)) {
           if (user == null) {
             _destination = _Destination.home;
           } else {
@@ -135,13 +137,9 @@ class _HomePageState extends State<HomePage> {
     return user == null ? null : UserRef.fromJson(user);
   }
 
-  void _openMyRequests() {
-    _open(_Destination.requests);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _destination == _Destination.requests) {
-        _requestBoardKey.currentState?.openDashboard();
-      }
-    });
+  void _browseRequestListings() {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    _open(_Destination.supply);
   }
 
   Future<void> _logout() async {
@@ -207,11 +205,15 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _open(_Destination destination) {
+    final leavingMyRequests =
+        _destination == _Destination.myRequests &&
+        destination != _Destination.myRequests;
     setState(() {
       _destination = destination;
       _menu = null;
       _visited.add(destination);
     });
+    if (leavingMyRequests) _requestBoardKey.currentState?.refresh();
   }
 
   void _openHome() {
@@ -246,6 +248,8 @@ class _HomePageState extends State<HomePage> {
         if (didPop) return;
         if (_menu != null) {
           setState(() => _menu = null);
+        } else if (_destination == _Destination.myRequests) {
+          _open(_Destination.requests);
         } else {
           _openHome();
         }
@@ -280,7 +284,10 @@ class _HomePageState extends State<HomePage> {
                       actions: [
                         if (_menu == _Menu.account) ...[
                           ('Profil', _openAccount),
-                          ('Request saya', _openMyRequests),
+                          (
+                            _Destination.myRequests.label,
+                            () => _open(_Destination.myRequests),
+                          ),
                           if (!_loggingOut) ('Keluar', _logout),
                         ] else if (!_checkingSession && _user == null) ...[
                           ('Masuk', _openAccount),
@@ -322,11 +329,8 @@ class _HomePageState extends State<HomePage> {
                           service: _requestService,
                           reservationService: _reservationService,
                           onSignIn: _signInForRequests,
-                          onBrowseListings: () {
-                            Navigator.of(context)
-                                .popUntil((route) => route.isFirst);
-                            _open(_Destination.supply);
-                          },
+                          onBrowseListings: _browseRequestListings,
+                          signedIn: _user != null,
                           footer: footer,
                         )
                       else
@@ -345,6 +349,20 @@ class _HomePageState extends State<HomePage> {
                           pickupService: _pickupService,
                           reservationService: _reservationService,
                           footer: const TransactionFooter(),
+                        )
+                      else
+                        const SizedBox.shrink(),
+                      if (_destination == _Destination.myRequests &&
+                          _user != null)
+                        RequestBoardPage(
+                          key: ValueKey(_user!['id']),
+                          mine: true,
+                          signedIn: true,
+                          service: _requestService,
+                          reservationService: _reservationService,
+                          onSignIn: _signInForRequests,
+                          onBrowseListings: _browseRequestListings,
+                          footer: footer,
                         )
                       else
                         const SizedBox.shrink(),

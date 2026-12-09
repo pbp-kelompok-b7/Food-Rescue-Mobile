@@ -9,6 +9,7 @@ import 'package:food_rescue_mobile/screens/home_page.dart';
 import 'package:food_rescue_mobile/screens/supply_listing_page.dart';
 import 'package:food_rescue_mobile/services/request_service.dart';
 import 'package:food_rescue_mobile/theme/app_theme.dart';
+import 'package:food_rescue_mobile/widgets/mobile_app_footer.dart';
 import 'package:food_rescue_mobile/widgets/status_badge.dart';
 
 void main() {
@@ -76,29 +77,53 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Request saya opens from the signed-in account menu', (
-    tester,
-  ) async {
-    final requestClient = _PreviewRequestClient();
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light,
-        home: HomePage(
-          api: _PreviewApi(user: {'id': 7, 'display_name': 'Pengguna'}),
-          requestService: RequestService(requestClient),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Akun saya'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Request saya'));
-    await tester.pumpAndSettle();
+  for (final width in [390.0, 1280.0]) {
+    testWidgets(
+      'Request saya shares the module layout at ${width.toInt()} px',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = Size(width, 1200);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        final requestClient = _PreviewRequestClient();
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: HomePage(
+              api: _PreviewApi(user: {'id': 7, 'display_name': 'Pengguna'}),
+              requestService: RequestService(requestClient),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilledButton, 'Cari resource'));
+        await tester.pumpAndSettle();
+        final supplySearch = tester.getRect(find.byType(TextField));
 
-    expect(find.text('Request saya'), findsOneWidget);
-    expect(requestClient.scopes, contains('mine'));
-    expect(tester.takeException(), isNull);
-  });
+        await tester.tap(find.byTooltip('Akun saya'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(ListTile, 'Request saya'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Request saya'), findsOneWidget);
+        expect(requestClient.scopes, contains('mine'));
+        expect(find.byTooltip('Akun saya'), findsOneWidget);
+        expect(find.byType(MobileAppFooter), findsOneWidget);
+        final requestSearch = tester.getRect(find.byType(TextFormField));
+        expect(requestSearch.left, supplySearch.left);
+        expect(requestSearch.width, supplySearch.width);
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text('Yang kamu punya, mereka butuhkan.'), findsOneWidget);
+        expect(
+          find.text('Masuk untuk membuat request atau menawarkan resource.'),
+          findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   testWidgets('footer returns to the how-it-works section from a module', (
     tester,

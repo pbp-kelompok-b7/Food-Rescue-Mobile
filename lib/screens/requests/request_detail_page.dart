@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../api/api_exception.dart';
 import '../../models/resource_request.dart';
@@ -106,16 +107,11 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
     final browseListings = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (context) => Scaffold(
-          appBar: requestAppBar(context, page: 'Reservasi saya'),
-          body: SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: requestMobileWidth),
-                child: ReservationInboxPage(
-                  service: widget.reservationService,
-                  onBrowseListings: () => Navigator.of(context).pop(true),
-                ),
-              ),
+          appBar: AppBar(title: const Text('Reservasi saya')),
+          body: RequestPageBody(
+            child: ReservationInboxPage(
+              service: widget.reservationService,
+              onBrowseListings: () => Navigator.of(context).pop(true),
             ),
           ),
         ),
@@ -184,91 +180,92 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: requestPageColor,
-      appBar: requestAppBar(context, page: 'Detail permintaan'),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: requestMobileWidth),
-            child: FutureBuilder<ResourceRequest>(
-              future: _detail,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done) {
-                  return const Center(
+      appBar: requestAppBar(context),
+      body: RequestPageBody(
+        child: FutureBuilder<ResourceRequest>(
+          future: _detail,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return ListView(
+                padding: requestDetailPadding,
+                children: const [
+                  RequestBackButton(),
+                  SizedBox(height: AppSpacing.extraLarge),
+                  Center(
                     child: CircularProgressIndicator(
                       semanticsLabel: 'Memuat detail permintaan',
                     ),
-                  );
-                }
+                  ),
+                ],
+              );
+            }
 
-                final error = snapshot.error;
-                if (error != null) {
-                  final unavailable =
-                      error is ApiException && error.statusCode == 404;
-                  final message = unavailable
-                      ? 'Permintaan ini sudah tidak tersedia.'
-                      : error is ApiException
-                      ? error.displayMessage
-                      : 'Detail permintaan gagal dimuat.';
-                  return ListView(
-                    padding: const EdgeInsets.all(AppSpacing.pageInset),
-                    children: [
-                      Text(message),
-                      if (!unavailable)
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: OutlinedButton(
-                            onPressed: _reload,
-                            child: const Text('Coba lagi'),
-                          ),
-                        ),
-                    ],
-                  );
-                }
+            final error = snapshot.error;
+            if (error != null) {
+              final unavailable =
+                  error is ApiException && error.statusCode == 404;
+              final message = unavailable
+                  ? 'Permintaan ini sudah tidak tersedia.'
+                  : error is ApiException
+                  ? error.displayMessage
+                  : 'Detail permintaan gagal dimuat.';
+              return ListView(
+                padding: requestDetailPadding,
+                children: [
+                  const RequestBackButton(),
+                  const SizedBox(height: AppSpacing.pageInset),
+                  Text(message),
+                  if (!unavailable)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton(
+                        onPressed: _reload,
+                        child: const Text('Coba lagi'),
+                      ),
+                    ),
+                ],
+              );
+            }
 
-                final request = snapshot.requireData;
-                return FutureBuilder(
-                  future: _viewer,
-                  builder: (context, session) {
-                    final checked =
-                        session.connectionState == ConnectionState.done;
-                    final viewer = session.data?.user;
-                    final viewerError = checked ? session.data?.error : null;
-                    final owner =
-                        widget.owned ||
-                        (checked &&
-                            viewer != null &&
-                            viewer.id == request.owner?.id);
-                    final canEdit =
-                        owner || (checked && viewer?.isAdmin == true);
-                    final canManage = canEdit && !request.isArchived;
-                    final canClose =
-                        canManage &&
-                        (request.status == 'OPEN' ||
-                            request.status == 'ALLOCATED') &&
-                        request.validUntil.isAfter(DateTime.now());
-                    return _RequestDetails(
-                      request: request,
-                      guest: checked && viewer == null,
-                      viewerError: viewerError,
-                      onRetrySession: () =>
-                          setState(() => _viewer = _loadViewer()),
-                      onOffer: checked && !owner && viewerError == null
-                          ? () => _openOffer(request, viewer)
-                          : null,
-                      onViewReservations: owner ? _openReservations : null,
-                      onEdit: canEdit ? () => _openEdit(request) : null,
-                      onClose: canClose
-                          ? () => _manageRequest(RequestAction.close)
-                          : null,
-                      onDelete: canManage
-                          ? () => _manageRequest(RequestAction.delete)
-                          : null,
-                    );
-                  },
+            final request = snapshot.requireData;
+            return FutureBuilder(
+              future: _viewer,
+              builder: (context, session) {
+                final checked = session.connectionState == ConnectionState.done;
+                final viewer = session.data?.user;
+                final viewerError = checked ? session.data?.error : null;
+                final owner =
+                    widget.owned ||
+                    (checked &&
+                        viewer != null &&
+                        viewer.id == request.owner?.id);
+                final canEdit = owner || (checked && viewer?.isAdmin == true);
+                final canManage = canEdit && !request.isArchived;
+                final canClose =
+                    canManage &&
+                    (request.status == 'OPEN' ||
+                        request.status == 'ALLOCATED') &&
+                    request.validUntil.isAfter(DateTime.now());
+                return _RequestDetails(
+                  request: request,
+                  guest: checked && viewer == null,
+                  viewerError: viewerError,
+                  onRetrySession: () => setState(() => _viewer = _loadViewer()),
+                  onOffer: checked && !owner && viewerError == null
+                      ? () => _openOffer(request, viewer)
+                      : null,
+                  onViewReservations: owner ? _openReservations : null,
+                  onEdit: canEdit ? () => _openEdit(request) : null,
+                  onClose: canClose
+                      ? () => _manageRequest(RequestAction.close)
+                      : null,
+                  onDelete: canManage
+                      ? () => _manageRequest(RequestAction.delete)
+                      : null,
                 );
               },
-            ),
-          ),
+            );
+          },
         ),
       ),
     );
@@ -313,9 +310,6 @@ class _RequestDetails extends StatelessWidget {
     final offerButton = open && onOffer != null
         ? FilledButton(
             onPressed: onOffer,
-            style: requestButtonSize.merge(
-              FilledButton.styleFrom(backgroundColor: const Color(0xFF297A4A)),
-            ),
             child: Text(guest ? 'Masuk untuk menawarkan' : 'Tawarkan resource'),
           )
         : null;
@@ -330,31 +324,26 @@ class _RequestDetails extends StatelessWidget {
       color: colors.onSurfaceVariant,
     );
     final helperText = muted?.copyWith(fontSize: 13, letterSpacing: 0);
-    const betweenSections = SizedBox(height: AppSpacing.extraLarge);
+    const betweenSections = SizedBox(height: 32);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.pageInset,
-        AppSpacing.extraLarge,
-        AppSpacing.pageInset,
-        44,
-      ),
+      padding: requestDetailPadding,
       children: [
+        const RequestBackButton(),
+        const SizedBox(height: AppSpacing.pageInset),
         Text(
           'REQUEST / DETAIL',
-          style: theme.textTheme.bodySmall?.copyWith(
+          style: theme.textTheme.labelSmall?.copyWith(
             fontSize: 11,
-            height: 16 / 11,
-            letterSpacing: 0,
             color: colors.primary,
           ),
         ),
-        const SizedBox(height: AppSpacing.small),
+        const SizedBox(height: 6),
         Text(
           'Butuh ${category.toLowerCase()}',
-          style: theme.textTheme.headlineMedium?.copyWith(fontSize: 22),
+          style: theme.textTheme.headlineSmall?.copyWith(fontSize: 22),
         ),
-        const SizedBox(height: AppSpacing.small),
+        const SizedBox(height: AppSpacing.medium),
         Wrap(
           spacing: AppSpacing.small,
           runSpacing: AppSpacing.small,
@@ -367,9 +356,9 @@ class _RequestDetails extends StatelessWidget {
             ),
           ],
         ),
-        betweenSections,
+        const SizedBox(height: AppSpacing.large),
         _RequestIllustration(category: category, use: use),
-        betweenSections,
+        const SizedBox(height: AppSpacing.pageInset),
         Text(
           'Sisa $remaining dibutuhkan',
           style: theme.textTheme.titleLarge?.copyWith(fontSize: 20),
@@ -377,7 +366,7 @@ class _RequestDetails extends StatelessWidget {
         const SizedBox(height: AppSpacing.extraSmall),
         Text('Untuk ${use.toLowerCase()}', style: muted),
         if (offerButton != null) ...[
-          betweenSections,
+          const SizedBox(height: AppSpacing.large),
           offerButton,
           betweenSections,
           DecoratedBox(
@@ -386,13 +375,10 @@ class _RequestDetails extends StatelessWidget {
               borderRadius: BorderRadius.circular(AppRadius.control),
             ),
             child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.pageInset),
+              padding: const EdgeInsets.all(14),
               child: Text(
                 'Provider memilih lokasi resource saat menawarkan.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontSize: 13,
-                  letterSpacing: 0,
-                ),
+                style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13),
               ),
             ),
           ),
@@ -419,7 +405,7 @@ class _RequestDetails extends StatelessWidget {
         ],
         betweenSections,
         Text('Tentang kebutuhan', style: theme.textTheme.titleLarge),
-        const SizedBox(height: AppSpacing.small),
+        const SizedBox(height: 6),
         Text('$category untuk ${use.toLowerCase()}.', style: muted),
         if (request.owner case final owner? when owner.displayName.isNotEmpty)
           Text(
@@ -428,28 +414,22 @@ class _RequestDetails extends StatelessWidget {
           ),
         betweenSections,
         Text('Jumlah & preferensi', style: theme.textTheme.titleLarge),
-        const SizedBox(height: AppSpacing.medium),
-        _RequestFact(label: 'Jumlah dibutuhkan', value: total),
         const SizedBox(height: AppSpacing.small),
-        if (request.quantityAllocated case final allocated?) ...[
+        _RequestFact(label: 'Jumlah dibutuhkan', value: total),
+        if (request.quantityAllocated case final allocated?)
           _RequestFact(
             label: 'Sudah dialokasikan',
             value: formatRequestQuantity(allocated, request.unit),
           ),
-          const SizedBox(height: AppSpacing.small),
-        ],
-        if (request.quantityFulfilled case final fulfilled?) ...[
+        if (request.quantityFulfilled case final fulfilled?)
           _RequestFact(
             label: 'Sudah diterima',
             value: formatRequestQuantity(fulfilled, request.unit),
           ),
-          const SizedBox(height: AppSpacing.small),
-        ],
         _RequestFact(
           label: 'Terima tawaran',
           value: formatRequestShortDeadline(request.validUntil),
         ),
-        const SizedBox(height: AppSpacing.small),
         _RequestFact(
           label: 'Preferensi',
           value: '${requestBoardBudgetLabel(request)} · $use',
@@ -517,18 +497,14 @@ class _RequestIllustration extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 210),
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.extraLarge,
-            vertical: AppSpacing.large,
-          ),
+          padding: const EdgeInsets.all(AppSpacing.extraLarge),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
                 category,
-                style: theme.textTheme.headlineMedium?.copyWith(
+                style: theme.textTheme.headlineSmall?.copyWith(
                   color: colors.primary,
-                  fontSize: 22,
                 ),
               ),
               const SizedBox(height: AppSpacing.pageInset),
@@ -536,23 +512,16 @@ class _RequestIllustration extends StatelessWidget {
                 child: CircleAvatar(
                   radius: 24,
                   backgroundColor: colors.surface,
-                  foregroundColor: colors.primary,
-                  child: const Icon(Icons.image_outlined, size: 32),
+                  child: SvgPicture.asset(
+                    'assets/design/image-placeholder.svg',
+                  ),
                 ),
               ),
-              const SizedBox(height: AppSpacing.medium),
-              Text(
-                'Kebutuhan komunitas',
-                style: theme.textTheme.titleMedium,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: AppSpacing.extraSmall),
+              const SizedBox(height: AppSpacing.small),
+              const Text('Kebutuhan komunitas', textAlign: TextAlign.center),
               Text(
                 '$category untuk ${use.toLowerCase()}.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontSize: 13,
-                  color: colors.onSurfaceVariant,
-                ),
+                style: TextStyle(color: colors.onSurfaceVariant),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -574,14 +543,13 @@ class _DetailBadge extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: requestIllustrationColor,
-        borderRadius: BorderRadius.circular(AppRadius.dialog),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         child: Text(
           label,
-          style: theme.textTheme.bodySmall?.copyWith(
-            fontSize: 11,
+          style: theme.textTheme.labelSmall?.copyWith(
             color: theme.colorScheme.primary,
           ),
         ),
@@ -599,21 +567,22 @@ class _RequestFact extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          flex: 2,
-          child: Text(
-            label,
-            style: theme.textTheme.bodySmall?.copyWith(
-              fontSize: 13,
-              color: theme.colorScheme.onSurfaceVariant,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.extraSmall),
+      child: Row(
+        spacing: AppSpacing.small,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: 2,
+            child: Text(
+              label,
+              style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
             ),
           ),
-        ),
-        Expanded(flex: 3, child: Text(value)),
-      ],
+          Expanded(flex: 3, child: Text(value)),
+        ],
+      ),
     );
   }
 }

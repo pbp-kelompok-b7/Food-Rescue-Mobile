@@ -238,7 +238,7 @@ void main() {
       find.widgetWithText(FilledButton, 'Terbitkan request'),
     );
     final cancel = tester.getRect(find.widgetWithText(OutlinedButton, 'Batal'));
-    expect(create.width, 302);
+    expect(create.width, 508);
     expect(create.center.dx, 640);
     expect(cancel.left, create.left);
     expect(cancel.top, greaterThan(create.bottom));

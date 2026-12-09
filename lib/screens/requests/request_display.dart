@@ -4,7 +4,7 @@ import 'package:intl/intl.dart';
 import '../../models/resource_request.dart';
 
 const requestWibOffset = Duration(hours: 7);
-const requestMobileWidth = 390.0;
+const requestPageWidth = 580.0;
 const requestControlHeight = 44.0;
 const requestPageColor = Color(0xFFFBFAF7);
 const requestIllustrationColor = Color(0xFFE8F2E8);

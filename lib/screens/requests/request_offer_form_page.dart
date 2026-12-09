@@ -346,59 +346,50 @@ class _RequestOfferFormPageState extends State<RequestOfferFormPage> {
 
     return Scaffold(
       backgroundColor: requestPageColor,
-      appBar: requestAppBar(context, page: 'Tawarkan resource'),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: requestMobileWidth),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.extraLarge,
-                32,
-                AppSpacing.extraLarge,
-                64,
-              ),
-              children: [
-                RequestFormHeading(
-                  caption: 'REQUEST / TAWARKAN RESOURCE',
-                  title: 'Tawarkan resource',
-                  description: request == null
-                      ? 'Tawarkan resource untuk kebutuhan yang tersedia.'
-                      : 'Untuk ${requestReference(request.id)} · $category.',
-                ),
-                const SizedBox(height: AppSpacing.extraLarge),
-                if (_loading)
-                  const Center(
-                    child: CircularProgressIndicator(
-                      semanticsLabel: 'Memuat request',
-                    ),
-                  ),
-                if (_loadError != null)
-                  MessageView(
-                    icon: Icons.cloud_off_outlined,
-                    message: describeError(_loadError!),
-                    onRetry: _loadRequest,
-                  ),
-                if (request != null) ...[
-                  if (!_isOfferable(request)) ...[
-                    Text(
-                      'Request ini tidak sedang menerima penawaran.',
-                      style: TextStyle(color: colors.error),
-                    ),
-                    const SizedBox(height: AppSpacing.large),
-                  ],
-                  Material(
-                    color: colors.surface,
-                    borderRadius: BorderRadius.circular(AppRadius.dialog),
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.pageInset),
-                      child: _offerFields(request, category!),
-                    ),
-                  ),
-                ],
-              ],
+      appBar: requestAppBar(context),
+      body: RequestPageBody(
+        child: ListView(
+          padding: requestFormPadding,
+          children: [
+            const RequestBackButton(),
+            const SizedBox(height: AppSpacing.pageInset),
+            RequestFormHeading(
+              caption: 'REQUEST / TAWARKAN RESOURCE',
+              title: 'Tawarkan resource',
+              description: request == null
+                  ? 'Tawarkan resource untuk kebutuhan yang tersedia.'
+                  : 'Untuk ${requestReference(request.id)} · $category.',
             ),
-          ),
+            const SizedBox(height: AppSpacing.large),
+            if (_loading)
+              const Center(
+                child: CircularProgressIndicator(
+                  semanticsLabel: 'Memuat request',
+                ),
+              ),
+            if (_loadError != null)
+              MessageView(
+                icon: Icons.cloud_off_outlined,
+                message: describeError(_loadError!),
+                onRetry: _loadRequest,
+              ),
+            if (request != null) ...[
+              if (!_isOfferable(request)) ...[
+                Text(
+                  'Request ini tidak sedang menerima penawaran.',
+                  style: TextStyle(color: colors.error),
+                ),
+                const SizedBox(height: AppSpacing.large),
+              ],
+              Card(
+                margin: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.large),
+                  child: _offerFields(request, category!),
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );

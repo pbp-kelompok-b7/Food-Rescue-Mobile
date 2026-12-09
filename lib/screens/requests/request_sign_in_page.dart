@@ -4,6 +4,7 @@ import '../../api/api_exception.dart';
 import '../../models/user_ref.dart';
 import '../../services/request_service.dart';
 import '../../theme/app_spacing.dart';
+import 'request_app_bar.dart';
 import 'request_display.dart';
 
 Future<UserRef?> showRequestSignIn(
@@ -66,54 +67,47 @@ class _RequestSignInPageState extends State<_RequestSignInPage> {
       child: Scaffold(
         backgroundColor: requestPageColor,
         appBar: AppBar(title: const Text('Masuk ke Food Rescue')),
-        body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: requestMobileWidth),
-              child: Form(
-                key: _form,
-                child: ListView(
-                  padding: const EdgeInsets.all(AppSpacing.extraLarge),
-                  children: [
-                    Text('Masuk', style: theme.textTheme.headlineMedium),
-                    const SizedBox(height: AppSpacing.large),
-                    TextFormField(
-                      controller: _email,
-                      enabled: !_loading,
-                      keyboardType: TextInputType.emailAddress,
-                      textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(labelText: 'Email'),
-                      validator: (value) =>
-                          (value ?? '').trim().isEmpty ? 'Isi email.' : null,
-                    ),
-                    const SizedBox(height: AppSpacing.medium),
-                    TextFormField(
-                      controller: _password,
-                      enabled: !_loading,
-                      obscureText: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Kata sandi',
-                      ),
-                      validator: (value) =>
-                          (value ?? '').isEmpty ? 'Isi kata sandi.' : null,
-                      onFieldSubmitted: (_) => _submit(),
-                    ),
-                    if (_error != null) ...[
-                      const SizedBox(height: AppSpacing.medium),
-                      Text(
-                        _error!,
-                        style: TextStyle(color: theme.colorScheme.error),
-                      ),
-                    ],
-                    const SizedBox(height: AppSpacing.extraLarge),
-                    FilledButton(
-                      style: requestButtonSize,
-                      onPressed: _loading ? null : _submit,
-                      child: Text(_loading ? 'Sedang masuk…' : 'Masuk'),
-                    ),
-                  ],
+        body: RequestPageBody(
+          child: Form(
+            key: _form,
+            child: ListView(
+              padding: requestFormPadding,
+              children: [
+                Text('Masuk', style: theme.textTheme.headlineMedium),
+                const SizedBox(height: AppSpacing.large),
+                TextFormField(
+                  controller: _email,
+                  enabled: !_loading,
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(labelText: 'Email'),
+                  validator: (value) =>
+                      (value ?? '').trim().isEmpty ? 'Isi email.' : null,
                 ),
-              ),
+                const SizedBox(height: AppSpacing.medium),
+                TextFormField(
+                  controller: _password,
+                  enabled: !_loading,
+                  obscureText: true,
+                  decoration: const InputDecoration(labelText: 'Kata sandi'),
+                  validator: (value) =>
+                      (value ?? '').isEmpty ? 'Isi kata sandi.' : null,
+                  onFieldSubmitted: (_) => _submit(),
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: AppSpacing.medium),
+                  Text(
+                    _error!,
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.extraLarge),
+                FilledButton(
+                  style: requestButtonSize,
+                  onPressed: _loading ? null : _submit,
+                  child: Text(_loading ? 'Sedang masuk…' : 'Masuk'),
+                ),
+              ],
             ),
           ),
         ),

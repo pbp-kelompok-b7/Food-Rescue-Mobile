@@ -55,14 +55,13 @@ class RequestFormHeading extends StatelessWidget {
       children: [
         Text(
           caption,
-          style: theme.textTheme.bodySmall?.copyWith(color: colors.primary),
+          style: theme.textTheme.labelSmall?.copyWith(color: colors.primary),
         ),
-        const SizedBox(height: AppSpacing.extraLarge),
-        Text(title, style: theme.textTheme.headlineMedium),
+        const SizedBox(height: 10),
+        Text(title, style: theme.textTheme.headlineLarge),
         Text(
           description,
-          style: theme.textTheme.bodyLarge?.copyWith(
-            fontSize: 15,
+          style: theme.textTheme.bodyMedium?.copyWith(
             color: colors.onSurfaceVariant,
           ),
         ),

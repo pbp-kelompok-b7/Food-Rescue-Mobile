@@ -180,9 +180,12 @@ void main() {
     );
     expect(find.text('Tutup Request'), findsNothing);
     expect(find.text('Hapus / Arsipkan'), findsOneWidget);
-    await tester.tap(find.byTooltip('Menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Kembali'));
+    await tester.scrollUntilVisible(
+      find.text('← Kembali'),
+      -230,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await _tap(tester, '← Kembali');
     await tester.pumpAndSettle();
     expect(find.text('Ditutup'), findsOneWidget);
   });
