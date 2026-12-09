@@ -37,7 +37,18 @@ jobs:
             echo "No Flutter tests found."
           fi
       - name: Build release APK
-        run: flutter build apk --release
+        env:
+          GOOGLE_SERVER_CLIENT_ID: ${{ vars.GOOGLE_SERVER_CLIENT_ID }}
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+        run: |
+          args=(--release)
+          if [[ -n "$GOOGLE_SERVER_CLIENT_ID" ]]; then
+            args+=("--dart-define=GOOGLE_SERVER_CLIENT_ID=$GOOGLE_SERVER_CLIENT_ID")
+          fi
+          if [[ -n "$API_BASE_URL" ]]; then
+            args+=("--dart-define=API_BASE_URL=$API_BASE_URL")
+          fi
+          flutter build apk "${args[@]}"
       - uses: actions/upload-artifact@v4
         with:
           name: food-rescue-release
