@@ -19,11 +19,15 @@ class PickupListPage extends StatefulWidget {
     this.pickupService,
     this.reservationService,
     this.footer,
+    this.onNavigate,
+    this.onAccount,
   });
 
   final PickupService? pickupService;
   final ReservationService? reservationService;
   final Widget? footer;
+  final ValueChanged<String>? onNavigate;
+  final VoidCallback? onAccount;
 
   @override
   State<PickupListPage> createState() => _PickupListPageState();
@@ -316,6 +320,8 @@ class _PickupListPageState extends State<PickupListPage> {
                         pickup: pickup,
                         pickupService: _pickupService,
                         reservationService: _reservationService,
+                        onNavigate: widget.onNavigate,
+                        onAccount: widget.onAccount,
                       ),
                     ),
                   );

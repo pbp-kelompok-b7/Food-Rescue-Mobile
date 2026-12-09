@@ -1,19 +1,31 @@
 import 'package:flutter/material.dart';
+import 'package:cookie_jar/cookie_jar.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:path_provider/path_provider.dart';
 
 import '../../api/api_client.dart';
 import '../../api/api_exception.dart';
+import '../../data/food_rescue_api.dart';
 import '../../models/pickup.dart';
 import '../../models/reservation.dart';
 import '../../models/user_ref.dart';
 import '../../services/pickup_service.dart';
+import '../../services/request_service.dart';
 import '../../services/reservation_service.dart';
+import '../../theme/app_theme.dart';
 import '../../theme/app_spacing.dart';
 import '../../widgets/status_badge.dart';
 import 'edit_pickup_instructions_page.dart';
 import 'pickup_formatters.dart';
+import 'pickup_navigation_menu.dart';
 import 'pickup_role.dart';
+import '../account_page.dart';
+import '../request_board_page.dart';
 import '../reservations/reservation_detail_page.dart';
+import '../reservations/reservation_inbox_page.dart';
 import '../reservations/reservation_widgets.dart' show MessageView;
+import '../supply_listing_page.dart';
+import 'pickup_list_page.dart';
 
 class PickupDetailPage extends StatefulWidget {
   const PickupDetailPage({
@@ -23,7 +35,8 @@ class PickupDetailPage extends StatefulWidget {
     this.reservationService,
     this.onContactCounterparty,
     this.onOpenLocation,
-    this.onViewReservation,
+    this.onNavigate,
+    this.onAccount,
   });
 
   final Pickup pickup;
@@ -31,7 +44,8 @@ class PickupDetailPage extends StatefulWidget {
   final ReservationService? reservationService;
   final VoidCallback? onContactCounterparty;
   final VoidCallback? onOpenLocation;
-  final VoidCallback? onViewReservation;
+  final ValueChanged<String>? onNavigate;
+  final VoidCallback? onAccount;
 
   @override
   State<PickupDetailPage> createState() => _PickupDetailPageState();
@@ -49,6 +63,7 @@ class _PickupDetailPageState extends State<PickupDetailPage> {
   UserRef? _viewer;
   bool _loading = true;
   bool _busy = false;
+  bool _menuOpen = false;
   Object? _loadError;
   String? _actionError;
 
@@ -150,12 +165,21 @@ class _PickupDetailPageState extends State<PickupDetailPage> {
         beforeDeadline;
     final canMarkNoShow = isProvider && eligibleReservation && isScheduled &&
         DateTime.now().isAfter(pickup.scheduledAt) && beforeDeadline;
+    final canExplainNoShow = isProvider && eligibleReservation && isScheduled &&
+        !DateTime.now().isAfter(pickup.scheduledAt) && beforeDeadline;
     final canCancel = role != null && eligibleReservation && isScheduled && beforeDeadline;
 
     if (_loading) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Detail pickup')),
-        body: const Center(child: CircularProgressIndicator()),
+        appBar: _appHeader(context),
+        body: Column(children: [
+          if (_menuOpen)
+            PickupNavigationMenu(
+              destinations: _moduleDestinations,
+              onSelected: _onMenuDestination,
+            ),
+          const Expanded(child: Center(child: CircularProgressIndicator())),
+        ]),
       );
     }
     if (_loadError != null) {
@@ -163,25 +187,44 @@ class _PickupDetailPageState extends State<PickupDetailPage> {
           ? (_loadError as ApiException).displayMessage
           : (_loadError as FormatException).message;
       return Scaffold(
-        appBar: AppBar(title: const Text('Detail pickup')),
-        body: MessageView(
-          icon: Icons.cloud_off_outlined,
-          message: message,
-          onRetry: _load,
-        ),
+        appBar: _appHeader(context),
+        body: Column(children: [
+          if (_menuOpen)
+            PickupNavigationMenu(
+              destinations: _moduleDestinations,
+              onSelected: _onMenuDestination,
+            ),
+          Expanded(child: MessageView(
+            icon: Icons.cloud_off_outlined,
+            message: message,
+            onRetry: _load,
+          )),
+        ]),
       );
     }
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Kembali ke daftar pickup',
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.pop(context),
+      appBar: _appHeader(context),
+      body: Column(children: [
+        if (_menuOpen)
+          PickupNavigationMenu(
+            destinations: _moduleDestinations,
+            onSelected: _onMenuDestination,
+          ),
+        Expanded(child: ListView(padding: const EdgeInsets.all(AppSpacing.pageInset), children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => Navigator.of(context).pop(),
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+            ),
+            icon: const Icon(Icons.arrow_back, size: 16),
+            label: const Text('Pickup saya'),
+          ),
         ),
-        title: const Text('Detail pickup'),
-      ),
-      body: ListView(padding: const EdgeInsets.all(AppSpacing.pageInset), children: [
-        Text('← Reservasi saya', style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: colors.primary)),
         const SizedBox(height: AppSpacing.extraLarge),
         Text(_heading, style: Theme.of(context).textTheme.headlineLarge),
         const SizedBox(height: AppSpacing.small),
@@ -200,12 +243,19 @@ class _PickupDetailPageState extends State<PickupDetailPage> {
           ),
         if (reservation != null) ...[
           _resourceSummary(context, reservation!, terms),
-          const SizedBox(height: AppSpacing.large),
+          const SizedBox(height: AppSpacing.extraLarge),
         ],
-        Card(child: Padding(
+        _sectionCard(child: Padding(
           padding: const EdgeInsets.all(AppSpacing.large),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(pickupDateLabel(pickup.scheduledAt), style: Theme.of(context).textTheme.headlineSmall),
+            Text(
+              pickupDateLabel(pickup.scheduledAt),
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                fontVariations: const [FontVariation.weight(700)],
+              ),
+            ),
             const SizedBox(height: AppSpacing.large),
             _value(context, 'Waktu pickup', '${_pickupTimeLabel(pickup.scheduledAt)} WIB'),
             const SizedBox(height: AppSpacing.large),
@@ -217,38 +267,114 @@ class _PickupDetailPageState extends State<PickupDetailPage> {
             if (pickup.status == PickupStatus.completed)
               _notice(context, 'Pickup selesai',
                 'Receiver mengonfirmasi seluruh resource telah diterima.',
-                backgroundColor: colors.primaryContainer),
+                backgroundColor: AppTheme.organic),
             if (pickup.status == PickupStatus.noShow)
-              _notice(context, 'Pickup tidak hadir', 'Pickup tercatat tidak hadir.'),
+              _notice(
+                context,
+                'Reservasi dibatalkan',
+                'Pickup ditandai tidak hadir. Reservasi dibatalkan dan alokasi resource diperbarui.',
+                backgroundColor: AppTheme.organic,
+              ),
             if (pickup.status == PickupStatus.cancelled)
-              _notice(context, 'Pickup dibatalkan', 'Pickup berstatus dibatalkan.'),
+              _notice(
+                context,
+                'Reservasi dibatalkan',
+                'Kesepakatan dibatalkan. Alokasi resource dilepas.',
+                backgroundColor: AppTheme.organic,
+              ),
             if (canConfirmReceipt)
               _primaryAction(context, 'Konfirmasi penerimaan', () => _confirmReceipt(context), disabled: _busy),
             if (canMarkNoShow)
               _dangerAction(context, 'Tandai tidak hadir', () => _markNoShow(context), disabled: _busy),
-            if (isScheduled && isProvider && canEditInstructions) ...[
+            if (isScheduled && canExplainNoShow) ...[
               const SizedBox(height: AppSpacing.small),
-              _secondaryAction(context, 'Edit instruksi pickup', () => _editInstructions(context), disabled: _busy),
+              Text(
+                'Opsi tandai tidak hadir tersedia setelah waktu pickup terlewati.',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
             ],
-            if (canCancel) ...[
-              const SizedBox(height: AppSpacing.medium),
-              Center(child: TextButton(
-                onPressed: _busy ? null : () => _cancelReservation(context),
-                child: const Text('Batalkan reservasi'),
-              )),
-            ],
-            if ((pickup.status == PickupStatus.completed || isScheduled) && reservation != null) ...[
+            if (isScheduled && reservation != null) ...[
+              if (reservation!.contact?.whatsappUrl?.isNotEmpty == true ||
+                  reservation!.contact?.whatsappNumber?.isNotEmpty == true) ...[
+                const SizedBox(height: AppSpacing.large),
+                _secondaryAction(
+                  context,
+                  'Hubungi ${isReceiver ? 'provider' : 'receiver'}',
+                  widget.onContactCounterparty,
+                  disabled: _busy,
+                ),
+              ],
+              const SizedBox(height: AppSpacing.large),
+              _secondaryAction(context, 'Buka lokasi', widget.onOpenLocation,
+                disabled: _busy),
+              const SizedBox(height: AppSpacing.large),
+              _secondaryAction(
+                context,
+                'Lihat reservasi',
+                () => Navigator.of(context).push<void>(MaterialPageRoute(
+                  builder: (_) => ReservationDetailPage(
+                    id: reservation!.id,
+                    service: _reservationService,
+                  ),
+                )),
+                disabled: _busy,
+              ),
+              if (isProvider && canEditInstructions) ...[
+                const SizedBox(height: AppSpacing.large),
+                _secondaryAction(context, 'Edit instruksi pickup',
+                  () => _editInstructions(context), disabled: _busy),
+              ],
+              if (canCancel) ...[
+                const SizedBox(height: AppSpacing.medium),
+                Center(child: TextButton(
+                  onPressed: _busy ? null : () => _cancelReservation(context),
+                  child: const Text('Batalkan reservasi'),
+                )),
+              ],
+            ] else if (reservation != null &&
+                (pickup.status == PickupStatus.cancelled ||
+                    pickup.status == PickupStatus.noShow)) ...[
+              // Terminal pickups still expose the reservation history, as on
+              // the web detail page.
+              const SizedBox(height: AppSpacing.large),
+              _secondaryAction(context, 'Buka lokasi', widget.onOpenLocation,
+                disabled: _busy),
+              const SizedBox(height: AppSpacing.large),
+              _secondaryAction(
+                context,
+                'Lihat reservasi',
+                () => Navigator.of(context).push<void>(MaterialPageRoute(
+                  builder: (_) => ReservationDetailPage(
+                    id: reservation!.id,
+                    service: _reservationService,
+                  ),
+                )),
+                disabled: _busy,
+              ),
+            ] else if (reservation != null) ...[
               if (reservation!.contact?.whatsappUrl?.isNotEmpty == true ||
                   reservation!.contact?.whatsappNumber?.isNotEmpty == true) ...[
                 const SizedBox(height: AppSpacing.medium),
                 _secondaryAction(context, 'Hubungi ${isReceiver ? 'provider' : 'receiver'}',
-                  widget.onContactCounterparty),
+                  widget.onContactCounterparty, disabled: _busy),
               ],
               const SizedBox(height: AppSpacing.medium),
-              _secondaryAction(context, 'Buka lokasi', widget.onOpenLocation, disabled: _busy),
-              const SizedBox(height: AppSpacing.medium),
-              _secondaryAction(context, 'Lihat reservasi',
-                () => _viewReservation(context), disabled: _busy),
+              _secondaryAction(context, 'Buka lokasi', widget.onOpenLocation,
+                disabled: _busy),
+              const SizedBox(height: AppSpacing.large),
+              _secondaryAction(
+                context,
+                'Lihat reservasi',
+                () => Navigator.of(context).push<void>(MaterialPageRoute(
+                  builder: (_) => ReservationDetailPage(
+                    id: reservation!.id,
+                    service: _reservationService,
+                  ),
+                )),
+                disabled: _busy,
+              ),
             ],
             if (canConfirmReceipt && terms != null) ...[
               const SizedBox(height: AppSpacing.small),
@@ -264,9 +390,26 @@ class _PickupDetailPageState extends State<PickupDetailPage> {
         const SizedBox(height: AppSpacing.small),
         Text('© ${DateTime.now().year} Food Rescue',
           style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
+        ])),
       ]),
     );
   }
+
+  static const _moduleDestinations = ['Cari resource', 'Papan request'];
+
+  void _onMenuDestination(String destination) {
+    setState(() => _menuOpen = false);
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    widget.onNavigate?.call(destination);
+  }
+
+  PickupModuleHeader _appHeader(BuildContext context) => PickupModuleHeader(
+    onHome: () => Navigator.of(context).popUntil((route) => route.isFirst),
+    onMenu: () => setState(() => _menuOpen = !_menuOpen),
+    menuOpen: _menuOpen,
+    onAccount: widget.onAccount,
+    onAccountItemSelected: _routeAccountItem,
+  );
 
   String get _heading => switch (pickup.status) {
     PickupStatus.scheduled => 'Pickup terjadwal',
@@ -278,7 +421,7 @@ class _PickupDetailPageState extends State<PickupDetailPage> {
   StatusBadgeTone get _tone => switch (pickup.status) {
     PickupStatus.scheduled || PickupStatus.completed => StatusBadgeTone.success,
     PickupStatus.noShow => StatusBadgeTone.danger,
-    PickupStatus.cancelled => StatusBadgeTone.neutral,
+    PickupStatus.cancelled => StatusBadgeTone.success,
   };
 
   Widget _value(BuildContext context, String label, String value) => Column(
@@ -288,8 +431,26 @@ class _PickupDetailPageState extends State<PickupDetailPage> {
         color: Theme.of(context).colorScheme.onSurfaceVariant,
       )),
       const SizedBox(height: AppSpacing.extraSmall),
-      Text(value, style: Theme.of(context).textTheme.bodyLarge),
+      Text(
+        value,
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+          fontWeight: FontWeight.w700,
+          fontVariations: const [FontVariation.weight(700)],
+        ),
+      ),
     ],
+  );
+
+  Widget _sectionCard({required Widget child}) => Card(
+    margin: EdgeInsets.zero,
+    elevation: 0,
+    color: Theme.of(context).colorScheme.surface,
+    surfaceTintColor: Colors.transparent,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadius.control),
+      side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+    ),
+    child: child,
   );
 
   Widget _resourceSummary(
@@ -305,7 +466,7 @@ class _PickupDetailPageState extends State<PickupDetailPage> {
     final quantity = terms.quantity == null ? null :
       '${_quantityText(terms.quantity!)}${terms.unit == null ? '' : ' ${terms.unit}'}'
       '${terms.mode == null ? '' : ' · ${_supplyLabel(terms.mode)}'}';
-    return Card(child: Padding(
+    return _sectionCard(child: Padding(
       padding: const EdgeInsets.all(AppSpacing.large),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (type.isNotEmpty)
@@ -317,11 +478,38 @@ class _PickupDetailPageState extends State<PickupDetailPage> {
         ],
         if (terms.title != null || type.isNotEmpty)
           const SizedBox(height: AppSpacing.large),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: _value(context, 'Provider', reservation.provider.displayName)),
-          const SizedBox(width: AppSpacing.medium),
-          Expanded(child: _value(context, 'Receiver', reservation.receiver.displayName)),
-        ]),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final provider = _value(
+              context,
+              'Provider',
+              reservation.provider.displayName,
+            );
+            final receiver = _value(
+              context,
+              'Receiver',
+              reservation.receiver.displayName,
+            );
+            if (constraints.maxWidth < 300) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  provider,
+                  const SizedBox(height: AppSpacing.medium),
+                  receiver,
+                ],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: provider),
+                const SizedBox(width: AppSpacing.medium),
+                Expanded(child: receiver),
+              ],
+            );
+          },
+        ),
         if (quantity != null) ...[
           const SizedBox(height: AppSpacing.large),
           _value(context, 'Jumlah & cara berbagi', quantity),
@@ -423,7 +611,7 @@ class _PickupDetailPageState extends State<PickupDetailPage> {
     final confirmed = await _confirmDialog(
       context,
       title: 'Batalkan reservasi?',
-      body: 'Kesepakatan dan jadwal pickup yang belum selesai akan dibatalkan.',
+      body: 'Kesepakatan dan jadwal pickup yang belum selesai akan dibatalkan. Alokasi resource dilepas.',
       confirmLabel: 'Ya, batalkan',
       destructive: true,
     );
@@ -466,24 +654,63 @@ class _PickupDetailPageState extends State<PickupDetailPage> {
     required String body,
     required String confirmLabel,
     bool destructive = false,
-  }) => showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
-    title: Text(title),
-    content: Text(body),
-    actions: [
-      TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Batal')),
-      FilledButton(
-        style: destructive ? FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error) : null,
-        onPressed: () => Navigator.pop(dialogContext, true),
-        child: Text(confirmLabel),
-      ),
-    ],
-  ));
+  }) => showDialog<bool>(
+    context: context,
+    builder: (dialogContext) {
+      final theme = Theme.of(dialogContext);
+      final colors = theme.colorScheme;
+      return Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.dialog),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 350),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.extraLarge),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  title,
+                  style: theme.textTheme.titleLarge?.copyWith(fontSize: 20),
+                ),
+                const SizedBox(height: AppSpacing.medium),
+                Text(body, style: theme.textTheme.bodyLarge),
+                const SizedBox(height: AppSpacing.large),
+                OutlinedButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: const Text('Batal'),
+                ),
+                const SizedBox(height: AppSpacing.medium),
+                FilledButton(
+                  style: destructive
+                      ? FilledButton.styleFrom(
+                          backgroundColor: colors.error,
+                          foregroundColor: colors.onError,
+                        )
+                      : null,
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  child: Text(confirmLabel),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
 
   Future<void> _editInstructions(BuildContext context) async {
     final instructions = await Navigator.push<String>(context,
       MaterialPageRoute(builder: (_) => EditPickupInstructionsPage(
         pickup: pickup,
+        reservation: reservation!,
         canEdit: canEditInstructions,
+        onNavigate: widget.onNavigate,
+        onAccount: widget.onAccount,
+        onAccountItemSelected: _routeAccountItem,
       )),
     );
     if (instructions == null || !context.mounted) return;
@@ -492,18 +719,98 @@ class _PickupDetailPageState extends State<PickupDetailPage> {
     ));
   }
 
-  void _viewReservation(BuildContext context) {
-    if (widget.onViewReservation != null) {
-      widget.onViewReservation!();
+  Future<CookieJar?> _accountCookieJar() async {
+    if (kIsWeb) return null;
+    final directory = await getApplicationSupportDirectory();
+    return PersistCookieJar(storage: FileStorage('${directory.path}/cookies'));
+  }
+
+  Future<void> _routeAccountItem(String item) async {
+    final navigator = Navigator.of(context);
+    final cookies = await _accountCookieJar();
+    final api = FoodRescueApi(FoodRescueApi.defaultBaseUrl, cookies);
+    final routeClient = ApiClient(cookieJar: cookies);
+    Json? user;
+    try {
+      user = await api.session();
+    } on ApiFailure catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.message)),
+        );
+      }
       return;
     }
-    Navigator.push<void>(context, MaterialPageRoute(
-      builder: (_) => ReservationDetailPage(
-        id: pickup.reservationId,
-        service: _reservationService,
-      ),
+    if (!mounted) return;
+
+    if (item == 'Keluar') {
+      try {
+        await api.logout();
+        user = null;
+      } on ApiFailure catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(error.message)),
+          );
+        }
+        return;
+      }
+    }
+
+    final Widget page;
+    final hasOwnScaffold = item == 'Profil saya' || item == 'Keluar';
+    switch (item) {
+      case 'Profil saya':
+      case 'Keluar':
+        page = AccountPage(api: api, user: user);
+        break;
+      case 'Supply saya':
+      case 'Cari resource':
+        page = SupplyListingPage(
+          api: api,
+          user: user,
+          onLogin: () => navigator.push<Json>(
+            MaterialPageRoute(builder: (_) => AccountPage(api: api)),
+          ),
+          onClaim: () => navigator.push<void>(MaterialPageRoute(
+            builder: (_) => Scaffold(
+              appBar: AppBar(title: const Text('Reservasi')),
+              body: ReservationInboxPage(service: _reservationService),
+            ),
+          )),
+        );
+        break;
+      case 'Request saya':
+      case 'Papan request':
+        page = RequestBoardPage(
+          service: RequestService(routeClient),
+          reservationService: ReservationService(routeClient),
+          mine: item == 'Request saya',
+        );
+        break;
+      case 'Reservasi':
+        page = ReservationInboxPage(service: _reservationService);
+        break;
+      case 'Pickup':
+        page = PickupListPage(
+          pickupService: _pickupService,
+          reservationService: _reservationService,
+        );
+        break;
+      default:
+        return;
+    }
+
+    await navigator.pushReplacement<void, void>(MaterialPageRoute<void>(
+      builder: (_) => hasOwnScaffold
+          ? page
+          : Scaffold(
+              appBar: AppBar(title: Text(item)),
+              body: page,
+            ),
     ));
   }
+
 }
 
 class _NoShowDialog extends StatefulWidget {
