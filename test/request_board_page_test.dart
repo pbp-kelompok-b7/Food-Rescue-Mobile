@@ -1,13 +1,18 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:cookie_jar/cookie_jar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:food_rescue_mobile/api/api_client.dart';
 import 'package:food_rescue_mobile/api/api_exception.dart';
+import 'package:food_rescue_mobile/data/food_rescue_api.dart';
+import 'package:food_rescue_mobile/screens/home_page.dart';
 import 'package:food_rescue_mobile/screens/request_board_page.dart';
+import 'package:food_rescue_mobile/screens/requests/request_detail_page.dart';
 import 'package:food_rescue_mobile/screens/requests/request_filter_sheet.dart';
 import 'package:food_rescue_mobile/screens/requests/request_offer_form_page.dart';
+import 'package:food_rescue_mobile/screens/supply_listing_page.dart';
 import 'package:food_rescue_mobile/services/request_service.dart';
 import 'package:food_rescue_mobile/services/reservation_service.dart';
 import 'package:food_rescue_mobile/theme/app_theme.dart';
@@ -32,11 +37,15 @@ class _RequestApiClient extends ApiClient {
   final queries = <Map<String, dynamic>?>[];
   var response = Completer<Map<String, dynamic>>();
   int? viewerId = 31;
+  Json? referenceData;
 
   @override
   Future<dynamic> get(String path, {Map<String, dynamic>? query}) {
     calls.add(path);
     queries.add(query);
+    if (path == '/reference-data/' && referenceData != null) {
+      return Future.value(referenceData);
+    }
     if (path == '/auth/session/') {
       final id = viewerId;
       return Future.value({
@@ -46,6 +55,27 @@ class _RequestApiClient extends ApiClient {
     }
     return response.future;
   }
+}
+
+class _LayoutSupplyApi extends FoodRescueApi {
+  _LayoutSupplyApi({this.user}) : super('http://localhost/api/v1', CookieJar());
+
+  final Json? user;
+
+  @override
+  Future<Json?> session() async => user;
+
+  @override
+  Future<Json> listing(String id) async => {
+    'id': 1,
+    'title': 'Ampas kopi',
+    'description': 'Untuk kompos.',
+    'resource_type': 'COMPOSTABLE_FOOD_WASTE',
+    'status': 'AVAILABLE',
+    'mode': 'DONATE',
+    'quantity_available': '2.500',
+    'unit': 'kg',
+  };
 }
 
 Map<String, dynamic> _page({
@@ -102,97 +132,208 @@ void main() {
     expect(find.text('Terima penawaran sampai 9 Des, 10.00'), findsOneWidget);
   });
 
-  testWidgets(
-    'opens mobile detail and offer from the board even with a wide viewport',
-    (tester) async {
-      tester.view.physicalSize = const Size(1280, 1100);
-      final client = _RequestApiClient();
-      final reservationService = ReservationService(client);
+  for (final width in [390.0, 925.0]) {
+    testWidgets('Request and Supply detail align at ${width.toInt()} px', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(width, 1100);
       await tester.pumpWidget(
         MaterialApp(
-          home: Scaffold(
-            body: RequestBoardPage(
-              service: RequestService(client),
-              reservationService: reservationService,
-            ),
+          theme: AppTheme.light,
+          home: SupplyDetailPage(
+            id: '1',
+            api: _LayoutSupplyApi(),
+            user: null,
+            onLogin: () async => null,
+            onClaim: (_) async {},
           ),
         ),
       );
-      client.response.complete(_page());
       await tester.pumpAndSettle();
+      final supplyWordmark = tester.getTopLeft(find.text('food rescue'));
+      final supplyBack = tester.getTopLeft(find.text('← Kembali'));
+      final supplyAction = tester.getRect(
+        find.widgetWithText(FilledButton, 'Masuk untuk ajukan klaim'),
+      );
+      final supplyCaption = tester.getTopLeft(find.text('SUPPLY / DETAIL'));
 
-      client.response = Completer<Map<String, dynamic>>();
-      await tester.tap(find.text('Kebutuhan Ampas kopi'));
-      await tester.pump();
-      expect(client.calls, ['/requests/', '/requests/10/', '/auth/session/']);
-      client.response.complete({..._request, 'quantity_remaining': '1.250'});
-      await tester.pumpAndSettle();
-
-      expect(find.text('Butuh ampas kopi'), findsOneWidget);
-      final wordmark = tester.getRect(find.text('food rescue'));
-      expect(wordmark.left, 465);
-      expect(wordmark.width, greaterThan(0));
-      expect(find.text('Edit Request'), findsNothing);
-      expect(find.text('Tutup Request'), findsNothing);
-      expect(find.text('Hapus / Arsipkan'), findsNothing);
-      expect(find.text('Sisa 1,25 kg dibutuhkan'), findsOneWidget);
-      expect(find.text('Donasi saja · Kompos'), findsOneWidget);
-
-      final offer = find.widgetWithText(FilledButton, 'Tawarkan resource');
-      final offerRect = tester.getRect(offer);
-      expect(offerRect.width, 350);
-      expect(offerRect.center.dx, 640);
-      expect(
-        offerRect.top,
-        greaterThan(
-          tester.getBottomLeft(find.text('Sisa 1,25 kg dibutuhkan')).dy,
+      final client = _RequestApiClient()..viewerId = null;
+      client.response.complete(_request);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: RequestDetailPage(
+            requestId: 10,
+            service: RequestService(client),
+            reservationService: ReservationService(client),
+          ),
         ),
       );
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.text('food rescue')), supplyWordmark);
+      expect(tester.getTopLeft(find.text('← Kembali')), supplyBack);
+      expect(tester.getTopLeft(find.text('REQUEST / DETAIL')), supplyCaption);
+      final requestAction = tester.getRect(
+        find.widgetWithText(FilledButton, 'Masuk untuk menawarkan'),
+      );
+      expect(requestAction.left, supplyAction.left);
+      expect(requestAction.size, supplyAction.size);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets(
+    'request metadata and footer actions work through the home routes',
+    (tester) async {
+      const title = 'Ampas kopi untuk kebun komunitas';
+      const description = 'Untuk kompos di kebun warga.';
+      final request = {..._request, 'title': title, 'description': description};
+      final client = _RequestApiClient()
+        ..referenceData = {
+          'resource_types': [],
+          'categories': [],
+          'suitabilities': [],
+          'units': [],
+        };
+      client.response.complete(_page(results: [request]));
+
+      const user = {'id': 31, 'display_name': 'Penawar'};
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: HomePage(
+            api: _LayoutSupplyApi(user: user),
+            requestService: RequestService(client),
+            reservationService: ReservationService(client),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Buka navigasi'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, 'Papan request'));
+      await tester.pumpAndSettle();
+      expect(find.text(title), findsOneWidget);
+
+      client.response = Completer<Map<String, dynamic>>()..complete(request);
+      await tester.ensureVisible(find.text(title));
+      await tester.tap(find.text(title));
+      await tester.pumpAndSettle();
+      expect(find.text(title), findsOneWidget);
+      expect(find.text(description), findsWidgets);
+      expect(find.byTooltip('Profil dan kontak'), findsOneWidget);
+      expect(find.byTooltip('Buka navigasi'), findsOneWidget);
+
+      final offer = find.widgetWithText(FilledButton, 'Tawarkan resource');
       await tester.ensureVisible(offer);
       await tester.tap(offer);
       await tester.pumpAndSettle();
+      expect(find.textContaining(title), findsOneWidget);
+      expect(find.byTooltip('Profil dan kontak'), findsOneWidget);
 
-      final form = tester.widget<RequestOfferFormPage>(
-        find.byType(RequestOfferFormPage),
-      );
-      expect(form.requestId, 10);
-      expect(form.service, same(reservationService));
-      expect(client.calls.last, '/requests/10/');
-      expect(find.text('ID request'), findsNothing);
-      expect(find.text('Resource yang ditawarkan'), findsOneWidget);
-      expect(find.text('Jumlah penawaran'), findsOneWidget);
-      expect(find.text('Lokasi & ketersediaan'), findsOneWidget);
-      final resource = tester.getTopLeft(find.text('Resource yang ditawarkan'));
-      final title = tester.getTopLeft(find.text('Nama resource'));
-      expect(title.dx, resource.dx);
-      expect(title.dy, greaterThan(resource.dy));
-      final quantity = tester.getTopLeft(find.text('Jumlah'));
-      final unit = tester.getTopLeft(find.text('Satuan'));
-      expect(unit.dx, quantity.dx);
-      expect(unit.dy, greaterThan(quantity.dy));
-      final submit = tester.getRect(
-        find.widgetWithText(FilledButton, 'Ajukan penawaran'),
-      );
-      final cancel = tester.getRect(
-        find.widgetWithText(OutlinedButton, 'Batal'),
-      );
-      expect(submit.width, 302);
-      expect(cancel.left, submit.left);
-      expect(cancel.top, greaterThan(submit.bottom));
-
-      final amount = find.widgetWithText(TextField, 'Sisa 1,25 kg');
-      await tester.ensureVisible(amount);
-      await tester.enterText(amount, '1,2501');
-      FocusManager.instance.primaryFocus?.unfocus();
+      final footer = find.text('Berbagi & akun');
+      await _showBoardItem(tester, footer);
+      expect(footer, findsOneWidget);
+      final create = find.text('Buat request');
+      await tester.ensureVisible(create);
       await tester.pumpAndSettle();
-      final send = find.widgetWithText(FilledButton, 'Ajukan penawaran');
-      await tester.ensureVisible(send);
+      await tester.tap(create);
       await tester.pumpAndSettle();
-      await tester.tap(send);
-      await tester.pumpAndSettle();
-      expect(find.textContaining('maksimal 3 angka desimal'), findsOneWidget);
+      expect(find.text('Lagi butuh apa?'), findsOneWidget);
+      expect(find.byTooltip('Buka navigasi'), findsOneWidget);
+      expect(find.byTooltip('Profil dan kontak'), findsOneWidget);
     },
   );
+
+  testWidgets('detail and offer use the shared layout in a wide viewport', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 1100);
+    final client = _RequestApiClient();
+    final reservationService = ReservationService(client);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: RequestBoardPage(
+            service: RequestService(client),
+            reservationService: reservationService,
+          ),
+        ),
+      ),
+    );
+    client.response.complete(_page());
+    await tester.pumpAndSettle();
+
+    client.response = Completer<Map<String, dynamic>>();
+    await tester.tap(find.text('Kebutuhan Ampas kopi'));
+    await tester.pump();
+    expect(client.calls, ['/requests/', '/requests/10/', '/auth/session/']);
+    client.response.complete({..._request, 'quantity_remaining': '1.250'});
+    await tester.pumpAndSettle();
+
+    expect(find.text('Butuh ampas kopi'), findsOneWidget);
+    final wordmark = tester.getRect(find.text('food rescue'));
+    expect(wordmark.left, 16);
+    expect(find.text('← Kembali'), findsOneWidget);
+    expect(wordmark.width, greaterThan(0));
+    expect(find.text('Edit Request'), findsNothing);
+    expect(find.text('Tutup Request'), findsNothing);
+    expect(find.text('Hapus / Arsipkan'), findsNothing);
+    expect(find.text('Sisa 1,25 kg dibutuhkan'), findsOneWidget);
+    expect(find.text('Donasi saja · Kompos'), findsOneWidget);
+
+    final offer = find.widgetWithText(FilledButton, 'Tawarkan resource');
+    final offerRect = tester.getRect(offer);
+    expect(offerRect.width, 548);
+    expect(offerRect.center.dx, 640);
+    expect(
+      offerRect.top,
+      greaterThan(
+        tester.getBottomLeft(find.text('Sisa 1,25 kg dibutuhkan')).dy,
+      ),
+    );
+    await tester.ensureVisible(offer);
+    await tester.tap(offer);
+    await tester.pumpAndSettle();
+
+    final form = tester.widget<RequestOfferFormPage>(
+      find.byType(RequestOfferFormPage),
+    );
+    expect(form.requestId, 10);
+    expect(form.service, same(reservationService));
+    expect(client.calls.last, '/requests/10/');
+    expect(find.text('ID request'), findsNothing);
+    expect(find.text('Resource yang ditawarkan'), findsOneWidget);
+    expect(find.text('Jumlah penawaran'), findsOneWidget);
+    expect(find.text('Lokasi & ketersediaan'), findsOneWidget);
+    final resource = tester.getTopLeft(find.text('Resource yang ditawarkan'));
+    final title = tester.getTopLeft(find.text('Nama resource'));
+    expect(title.dx, resource.dx);
+    expect(title.dy, greaterThan(resource.dy));
+    final quantity = tester.getTopLeft(find.text('Jumlah'));
+    final unit = tester.getTopLeft(find.text('Satuan'));
+    expect(unit.dx, quantity.dx);
+    expect(unit.dy, greaterThan(quantity.dy));
+    final submit = tester.getRect(
+      find.widgetWithText(FilledButton, 'Ajukan penawaran'),
+    );
+    final cancel = tester.getRect(find.widgetWithText(OutlinedButton, 'Batal'));
+    expect(submit.width, 508);
+    expect(cancel.left, submit.left);
+    expect(cancel.top, greaterThan(submit.bottom));
+
+    final amount = find.widgetWithText(TextField, 'Sisa 1,25 kg');
+    await tester.ensureVisible(amount);
+    await tester.enterText(amount, '1,2501');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    final send = find.widgetWithText(FilledButton, 'Ajukan penawaran');
+    await tester.ensureVisible(send);
+    await tester.pumpAndSettle();
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('maksimal 3 angka desimal'), findsOneWidget);
+  });
 
   testWidgets(
     'shows an unavailable state when the request detail returns 404',
@@ -322,7 +463,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final sheet = tester.getRect(find.byType(RequestFilterSheet));
-    expect(sheet.width, 390);
+    expect(sheet.width, 480);
     expect(sheet.center.dx, 640);
 
     Finder inFilters(String label) => find.descendant(

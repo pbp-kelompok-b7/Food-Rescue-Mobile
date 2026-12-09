@@ -25,7 +25,7 @@ StatusBadge reservationStatusBadge(ReservationStatus status) {
   final (label, tone) = switch (status) {
     ReservationStatus.pending => (
       reservationStatusLabel(status),
-      StatusBadgeTone.info,
+      StatusBadgeTone.warning,
     ),
     ReservationStatus.accepted => (
       reservationStatusLabel(status),
@@ -249,4 +249,128 @@ String formatDateTime(DateTime? value) {
   if (value == null) return '—';
   final jakarta = value.toUtc().add(const Duration(hours: 7));
   return '${DateFormat('d MMM yyyy, HH.mm', 'id_ID').format(jakarta)} WIB';
+}
+
+class ReservationAgreementSummary extends StatelessWidget {
+  const ReservationAgreementSummary({
+    super.key,
+    required this.reference,
+    required this.title,
+    required this.provider,
+    required this.receiver,
+    required this.quantityAndMode,
+    this.deadline,
+    this.location,
+    this.condition,
+    this.description,
+    this.totalPrice,
+  });
+
+  final String reference;
+  final String title;
+  final String provider;
+  final String receiver;
+  final String quantityAndMode;
+  final String? deadline;
+  final String? location;
+  final String? condition;
+  final String? description;
+  final String? totalPrice;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      color: colors.surface,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.control),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.large),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              reference,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.extraSmall),
+            Text(
+              title,
+              style: theme.textTheme.titleLarge?.copyWith(fontSize: 20),
+            ),
+            const SizedBox(height: AppSpacing.large),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: _participant(context, 'Provider', provider)),
+                const SizedBox(width: AppSpacing.large),
+                Expanded(child: _participant(context, 'Receiver', receiver)),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.large),
+            _summaryValue(context, 'Jumlah & cara berbagi', quantityAndMode),
+            if (totalPrice != null && totalPrice!.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.large),
+              _summaryValue(context, 'Total harga', totalPrice!),
+            ],
+            if (deadline != null && deadline!.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.large),
+              _summaryValue(context, 'Batas konsumsi', deadline!),
+            ],
+            if (location != null && location!.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.large),
+              _summaryValue(context, 'Lokasi resource', location!),
+            ],
+            if (condition != null && condition!.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.large),
+              _summaryValue(context, 'Kondisi resource', condition!),
+            ],
+            if (description != null && description!.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.large),
+              _summaryValue(context, 'Deskripsi', description!),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _participant(BuildContext context, String label, String name) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: AppSpacing.extraSmall),
+        Text(name, style: Theme.of(context).textTheme.bodyLarge),
+      ],
+    );
+  }
+
+  Widget _summaryValue(BuildContext context, String label, String value) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.extraSmall),
+        Text(value, style: theme.textTheme.bodyLarge),
+      ],
+    );
+  }
 }

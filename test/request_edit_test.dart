@@ -117,7 +117,7 @@ void main() {
         find.byKey(const ValueKey('request-quantity')),
       );
       final unitLabel = tester.getTopLeft(find.text('Satuan'));
-      expect(quantityRect.width, 302);
+      expect(quantityRect.width, 508);
       expect(unitLabel.dx, quantityRect.left);
       expect(unitLabel.dy, greaterThan(quantityRect.bottom));
       expect(find.widgetWithText(TextField, 'Kampus UI'), findsOneWidget);
@@ -154,9 +154,7 @@ void main() {
       expect(find.text('Perubahan request tersimpan.'), findsOneWidget);
       expect(find.text('Sisa 7 boks dibutuhkan'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Menu'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Kembali'));
+      await tapText('← Kembali');
       await tester.pumpAndSettle();
       expect(find.text('Sisa kebutuhan 7 boks'), findsOneWidget);
     },
