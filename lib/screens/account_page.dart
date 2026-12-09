@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../data/food_rescue_api.dart';
 import '../theme/app_spacing.dart';
+import '../widgets/google_button_stub.dart'
+    if (dart.library.js_interop) 'package:google_sign_in_web/web_only.dart'
+    as google_web;
 
 class AccountPage extends StatefulWidget {
   const AccountPage({
@@ -26,6 +31,9 @@ class _AccountPageState extends State<AccountPage> {
     'GOOGLE_SERVER_CLIENT_ID',
   );
   static Future<void>? _googleInitialization;
+  StreamSubscription<GoogleSignInAuthenticationEvent>? _googleEvents;
+  bool _webGoogleReady = false;
+  bool _webGoogleFailed = false;
   final _form = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _phone = TextEditingController();
@@ -41,6 +49,9 @@ class _AccountPageState extends State<AccountPage> {
   @override
   void initState() {
     super.initState();
+    if (kIsWeb && !_profile && _serverClientId.isNotEmpty) {
+      unawaited(_initializeWebGoogle());
+    }
     final user = widget.user;
     if (user != null) {
       _name.text = user['display_name'] as String? ?? '';
@@ -51,6 +62,7 @@ class _AccountPageState extends State<AccountPage> {
 
   @override
   void dispose() {
+    unawaited(_googleEvents?.cancel());
     for (final controller in [_name, _phone, _email, _password]) {
       controller.dispose();
     }
@@ -102,8 +114,48 @@ class _AccountPageState extends State<AccountPage> {
 
   bool get _canUseGoogle =>
       !_profile &&
-      !kIsWeb &&
-      defaultTargetPlatform == TargetPlatform.android;
+      (kIsWeb || defaultTargetPlatform == TargetPlatform.android);
+
+  Future<void> _initializeWebGoogle() async {
+    try {
+      final google = GoogleSignIn.instance;
+      await (_googleInitialization ??= google.initialize(clientId: _serverClientId));
+      if (!mounted) return;
+      _googleEvents = google.authenticationEvents.listen((event) {
+        if (event is GoogleSignInAuthenticationEventSignIn && mounted && !_working) {
+          unawaited(_completeWebGoogle(event.user));
+        }
+      }, onError: (Object error) {
+        if (mounted) setState(() => _error = 'Google Sign-In gagal. Coba lagi atau gunakan email.');
+      });
+      setState(() => _webGoogleReady = true);
+    } catch (_) {
+      if (mounted) setState(() => _webGoogleFailed = true);
+    }
+  }
+
+  Future<void> _completeWebGoogle(GoogleSignInAccount account) async {
+    if (_working || !mounted) return;
+    setState(() {
+      _working = true;
+      _error = null;
+      _errors = {};
+    });
+    try {
+      final credential = account.authentication.idToken;
+      if (credential == null) {
+        throw const ApiFailure('Google tidak mengembalikan kredensial masuk.');
+      }
+      final user = await widget.api.loginWithGoogle(credential);
+      if (mounted) Navigator.pop(context, user);
+    } on ApiFailure catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Google Sign-In gagal. Coba lagi atau gunakan email.');
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
 
   Future<void> _google() async {
     if (_working) return;
@@ -165,8 +217,23 @@ class _AccountPageState extends State<AccountPage> {
             ),
             const SizedBox(height: 24),
             if (_canUseGoogle) ...[
+              if (kIsWeb && _webGoogleReady)
+                IgnorePointer(
+                  ignoring: _working,
+                  child: Opacity(
+                    opacity: _working ? 0.5 : 1,
+                    child: Center(child: google_web.renderButton()),
+                  ),
+                )
+              else
               OutlinedButton.icon(
-                onPressed: _working ? null : _google,
+                onPressed: _working || (kIsWeb && _serverClientId.isNotEmpty && !_webGoogleFailed)
+                    ? null
+                    : kIsWeb
+                    ? () => setState(() => _error = _serverClientId.isEmpty
+                        ? 'Google Sign-In belum dikonfigurasi. Gunakan email dan kata sandi.'
+                        : 'Google Sign-In gagal dimuat. Muat ulang halaman atau gunakan email.')
+                    : _google,
                 style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                 icon: Image.asset(
                   'assets/design/google.png',
