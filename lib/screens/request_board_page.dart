@@ -4,6 +4,7 @@ import '../api/api_client.dart';
 import '../api/api_exception.dart';
 import '../models/request_browse.dart';
 import '../models/resource_request.dart';
+import '../models/user_ref.dart';
 import '../services/request_service.dart';
 import '../services/reservation_service.dart';
 import '../theme/app_spacing.dart';
@@ -20,11 +21,15 @@ class RequestBoardPage extends StatefulWidget {
     this.service,
     this.reservationService,
     this.mine = false,
+    this.onSignIn,
+    this.footer,
   });
 
   final RequestService? service;
   final ReservationService? reservationService;
   final bool mine;
+  final Future<UserRef?> Function()? onSignIn;
+  final Widget? footer;
 
   @override
   RequestBoardPageState createState() => RequestBoardPageState();
@@ -124,6 +129,7 @@ class RequestBoardPageState extends State<RequestBoardPage> {
           service: _service,
           reservationService: _reservationService,
           owned: widget.mine,
+          onSignIn: widget.onSignIn,
           onChanged: ({required removed}) => _reload(page: removed ? 1 : null),
         ),
       ),
@@ -140,6 +146,7 @@ class RequestBoardPageState extends State<RequestBoardPage> {
               service: _service,
               reservationService: _reservationService,
               mine: true,
+              onSignIn: widget.onSignIn,
             ),
           ),
         ),
@@ -158,9 +165,9 @@ class RequestBoardPageState extends State<RequestBoardPage> {
       try {
         final viewer = await _service.currentViewer();
         if (!mounted) return;
-        if (viewer == null &&
-            await showRequestSignIn(context, _service) == null) {
-          return;
+        if (viewer == null) {
+          final user = await _signIn();
+          if (user == null) return;
         }
       } on ApiException catch (error) {
         if (!mounted) return;
@@ -185,6 +192,9 @@ class RequestBoardPageState extends State<RequestBoardPage> {
       context,
     ).showSnackBar(const SnackBar(content: Text('Request berhasil dibuat.')));
   }
+
+  Future<UserRef?> _signIn() =>
+      widget.onSignIn?.call() ?? showRequestSignIn(context, _service);
 
   @override
   Widget build(BuildContext context) {
@@ -211,10 +221,7 @@ class RequestBoardPageState extends State<RequestBoardPage> {
                     alignment: Alignment.centerLeft,
                     child: FilledButton(
                       onPressed: () async {
-                        final viewer = await showRequestSignIn(
-                          context,
-                          _service,
-                        );
+                        final viewer = await _signIn();
                         if (mounted && viewer != null) _reload(page: 1);
                       },
                       child: const Text('Masuk'),
@@ -320,6 +327,7 @@ class RequestBoardPageState extends State<RequestBoardPage> {
                     ),
                   ),
                 ],
+                ?widget.footer,
               ],
             );
           },

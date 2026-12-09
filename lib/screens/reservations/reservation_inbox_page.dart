@@ -13,9 +13,10 @@ import 'reservation_detail_page.dart';
 import 'reservation_widgets.dart';
 
 class ReservationInboxPage extends StatefulWidget {
-  const ReservationInboxPage({super.key, this.service});
+  const ReservationInboxPage({super.key, this.service, this.footer});
 
   final ReservationService? service;
+  final Widget? footer;
 
   @override
   State<ReservationInboxPage> createState() => _ReservationInboxPageState();
@@ -270,6 +271,7 @@ class _ReservationInboxPageState extends State<ReservationInboxPage> {
               ],
             ),
           ],
+          ?widget.footer,
         ],
       ),
     );

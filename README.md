@@ -22,7 +22,7 @@ Food Rescue Mobile dikembangkan menggunakan Flutter sebagai versi mobile dari si
 
 ## Setup Lokal
 
-Prasyarat: Git dan Flutter SDK **3.13.x** beserta Dart yang disertakan. Versi SDK dikunci pada `environment.sdk` di `pubspec.yaml`. Untuk menjalankan di emulator Android, pasang Android Studio beserta Android SDK; untuk perangkat fisik, aktifkan USB debugging.
+Prasyarat: Git, Flutter **3.47.x**, dan Dart **3.13.7** atau versi yang sesuai dengan `environment.sdk` di `pubspec.yaml`. Untuk menjalankan di emulator Android, pasang Android Studio beserta Android SDK. Aktifkan USB debugging jika menggunakan perangkat fisik.
 
 1. Clone repository dan masuk ke folder aplikasi Flutter. Jika repository sudah tersedia, langsung masuk ke folder tersebut.
 
@@ -58,7 +58,7 @@ Prasyarat: Git dan Flutter SDK **3.13.x** beserta Dart yang disertakan. Versi SD
    flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
    ```
 
-Aplikasi dapat dibuka tanpa backend untuk melihat halaman placeholder tiap modul dan navigasi bottom bar. Untuk request API, jalankan backend Django pada port 8000 sesuai [README backend](https://github.com/pbp-kelompok-b7/Food-Rescue-Be#readme). Endpoint yang belum diimplementasikan tetap belum dapat digunakan.
+Beranda dan menu dapat dibuka tanpa backend. Untuk login dan memuat data modul, jalankan backend Django pada port 8000 sesuai [README backend](https://github.com/pbp-kelompok-b7/Food-Rescue-Be#readme).
 
 ## Konfigurasi API
 
@@ -66,14 +66,15 @@ Aplikasi mengambil dan mengirim data melalui web service Django REST Framework d
 
 | Variable | Default | Penggunaan |
 | --- | --- | --- |
-| `API_BASE_URL` | `http://10.0.2.2:8000/api/v1` | Base URL web service yang dipakai aplikasi. |
+| `API_BASE_URL` | Android: `http://10.0.2.2:8000/api/v1/`. Web: `http://localhost:8017/api/v1/`. | Base URL web service yang dipakai aplikasi. |
 
 Pilih nilai `API_BASE_URL` sesuai target run:
 
 | Target | Nilai `API_BASE_URL` |
 | --- | --- |
 | Emulator Android (akses `localhost` host) | `http://10.0.2.2:8000/api/v1` |
-| iOS Simulator / Flutter Web di mesin yang sama | `http://127.0.0.1:8000/api/v1` |
+| iOS Simulator | `http://127.0.0.1:8000/api/v1` |
+| Flutter Web di mesin yang sama | `http://localhost:8000/api/v1` jika Django berjalan pada port 8000 |
 | Perangkat fisik satu jaringan dengan backend | `http://<IP-LAN-mesin-backend>:8000/api/v1` |
 | Backend PWS (production) | `https://<domain-pws-kelompok>/api/v1` |
 
@@ -241,22 +242,57 @@ https://www.figma.com/design/IHKy4C88HVCrLH0B3wCbsU/Food-Rescue?node-id=0-1
 
 Tautan APK akan ditambahkan setelah Checkpoint 1.
 
+### Uji lokal Android dan Django
+
+Jalankan Django dari repo backend dengan PostgreSQL dan database uji terpisah.
+Untuk emulator Android, izinkan host `10.0.2.2` pada konfigurasi Django lokal.
+Contoh untuk server lokal pada port 8017:
+
+```powershell
+flutter pub get
+flutter analyze
+flutter test --dart-define=LOCAL_DJANGO_TEST_URL=http://127.0.0.1:8017/api/v1/
+flutter run -d emulator-5554 --dart-define=API_BASE_URL=http://10.0.2.2:8017/api/v1/
+```
+
+Tes Django membuat akun dan listing sementara. Pakai database uji yang dapat
+dibuang. Untuk mencoba Google Sign-In pada Android, daftarkan application ID dan
+fingerprint signing Android di proyek OAuth, lalu tambahkan
+`--dart-define=GOOGLE_SERVER_CLIENT_ID=<web-client-id>`. Gunakan client ID yang
+sama di Django. Tanpa konfigurasi ini, aplikasi menyediakan autentikasi email.
+
+### Uji lokal di Chrome
+
+Jalankan Django/PostgreSQL lokal dengan `localhost` dalam
+`DJANGO_ALLOWED_HOSTS`. Sertakan `http://localhost:5173` pada
+`CORS_ALLOWED_ORIGINS` dan `CSRF_TRUSTED_ORIGINS`. Gunakan nama host
+`localhost` untuk aplikasi dan API agar cookie session tetap berada pada
+situs yang sama.
+
+```powershell
+flutter run -d chrome --web-hostname localhost --web-port 5173 --dart-define=API_BASE_URL=http://localhost:8018/api/v1/
+```
+
+Sesuaikan port API dengan proses Django lokal. Login email tersedia di Chrome
+dan browser menyimpan cookie session.
+
 ## Struktur Proyek
 
 ```text
 lib/
   main.dart            # Entry point aplikasi dan MaterialApp
-  screens/             # Satu halaman per modul
-    home_page.dart         # Shell navigasi (bottom navigation) antarmodul
+  screens/
+    home_page.dart         # Beranda dan menu navigasi antarmodul
+    account_page.dart
     supply_listing_page.dart
     request_board_page.dart
-    reservation_page.dart
-    pickup_page.dart
+    reservations/
+    pickups/
 android/               # Project host Android untuk build dan APK
 pubspec.yaml           # Metadata, SDK constraint, dan dependency
 ```
 
-Setiap modul memiliki halamannya sendiri di `lib/screens/`. Navigasi antarhalaman memakai `NavigationBar` (bottom navigation) pada `home_page.dart`. Halaman modul masih berupa placeholder dan akan diisi integrasi web service oleh penanggung jawab masing-masing.
+Halaman modul tersedia di `lib/screens/` dan dapat dibuka dari menu hamburger pada header.
 
 ## Pemeriksaan & Build
 

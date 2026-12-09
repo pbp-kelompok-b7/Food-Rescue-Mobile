@@ -1,95 +1,402 @@
-// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
+import '../data/food_rescue_api.dart';
+import '../models/user_ref.dart';
+import '../services/pickup_service.dart';
 import '../services/request_service.dart';
 import '../services/reservation_service.dart';
-import 'pickup_page.dart';
+import '../theme/app_spacing.dart';
+import '../widgets/mobile_app_footer.dart';
+import '../widgets/mobile_app_header.dart';
+import 'account_page.dart';
+import 'landing_page.dart';
+import 'pickups/pickup_page.dart';
 import 'request_board_page.dart';
-import 'requests/request_app_bar.dart';
 import 'reservations/reservation_inbox_page.dart';
 import 'supply_listing_page.dart';
 
-class HomePage extends StatefulWidget {
-  const HomePage({super.key, this.reservationService});
+enum _Destination {
+  home('Beranda'),
+  supply('Cari resource'),
+  requests('Papan request'),
+  reservations('Reservasi'),
+  pickup('Pickup');
 
+  const _Destination(this.label);
+  final String label;
+}
+
+enum _Menu { navigation, account }
+
+class HomePage extends StatefulWidget {
+  const HomePage({
+    super.key,
+    required this.api,
+    this.reservationService,
+    this.requestService,
+  });
+
+  final FoodRescueApi api;
   final ReservationService? reservationService;
+  final RequestService? requestService;
 
   @override
   State<HomePage> createState() => _HomePageState();
 }
 
 class _HomePageState extends State<HomePage> {
-  int _selectedIndex = 0;
-  bool _requestTabVisited = false;
-  bool _reservationTabVisited = false;
-  final _requestBoardKey = GlobalKey<RequestBoardPageState>();
-  late final ApiClient _apiClient = ApiClient();
-  late final RequestService _requestService = RequestService(_apiClient);
-  late final ReservationService _reservationService =
-      widget.reservationService ?? ReservationService(_apiClient);
+  static const _publicDestinations = [
+    _Destination.supply,
+    _Destination.requests,
+  ];
+  static const _activityDestinations = [
+    _Destination.reservations,
+    _Destination.pickup,
+  ];
 
-  void _selectTab(int index) {
+  final _landingScroll = ScrollController();
+  final _howItWorks = GlobalKey();
+  final _requestBoardKey = GlobalKey<RequestBoardPageState>();
+  final _visited = <_Destination>{};
+  late final _activityApi = ApiClient(
+    baseUrl: widget.api.baseUrl,
+    cookieJar: widget.api.cookieJar,
+  );
+  late final ReservationService _reservationService =
+      widget.reservationService ?? ReservationService(_activityApi);
+  late final _pickupService = PickupService(_activityApi);
+  late final _requestService =
+      widget.requestService ?? RequestService(_activityApi);
+
+  _Destination _destination = _Destination.home;
+  _Menu? _menu;
+  Json? _user;
+  bool _checkingSession = true;
+  bool _loggingOut = false;
+  int _supplyRevision = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSession();
+  }
+
+  Future<void> _loadSession() async {
+    try {
+      final user = await widget.api.session();
+      if (mounted && _checkingSession) _setUser(user);
+    } on ApiFailure {
+      // Public navigation stays usable when the session check is unavailable.
+    } finally {
+      if (mounted) setState(() => _checkingSession = false);
+    }
+  }
+
+  void _setUser(Json? user) {
     setState(() {
-      _selectedIndex = index;
-      if (index == 1) _requestTabVisited = true;
-      if (index == 2) _reservationTabVisited = true;
+      if (_user?['id'] != user?['id']) {
+        _visited.removeAll(_activityDestinations);
+        if (_activityDestinations.contains(_destination)) {
+          if (user == null) {
+            _destination = _Destination.home;
+          } else {
+            _visited.add(_destination);
+          }
+        }
+      }
+      _user = user;
+      _checkingSession = false;
+    });
+  }
+
+  Future<Json?> _openAccount({
+    bool register = false,
+    bool signIn = false,
+  }) async {
+    setState(() => _menu = null);
+    final user = await Navigator.of(context).push<Json>(
+      MaterialPageRoute(
+        builder: (_) => AccountPage(
+          api: widget.api,
+          user: signIn ? null : _user,
+          register: register,
+        ),
+      ),
+    );
+    if (mounted && user != null) _setUser(user);
+    return signIn ? user : _user;
+  }
+
+  Future<UserRef?> _signInForRequests() async {
+    final user = await _openAccount(signIn: true);
+    return user == null ? null : UserRef.fromJson(user);
+  }
+
+  void _openMyRequests() {
+    _open(_Destination.requests);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _destination == _Destination.requests) {
+        _requestBoardKey.currentState?.openDashboard();
+      }
+    });
+  }
+
+  Future<void> _logout() async {
+    if (_loggingOut) return;
+    setState(() {
+      _menu = null;
+      _loggingOut = true;
+    });
+    try {
+      await widget.api.logout();
+      if (mounted) _setUser(null);
+    } on ApiFailure catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _loggingOut = false);
+    }
+  }
+
+  Future<void> _offerSupply() async {
+    final user = _user ?? await _openAccount();
+    if (!mounted || user == null) return;
+    final listing = await Navigator.of(context).push<Json>(
+      MaterialPageRoute(builder: (_) => SupplyEditor(api: widget.api)),
+    );
+    if (!mounted || listing == null) return;
+    _supplyRevision++;
+    _open(_Destination.supply);
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => SupplyDetailPage(
+          id: listing['id'].toString(),
+          api: widget.api,
+          user: _user,
+          onLogin: _openAccount,
+          onClaim: () => _open(_Destination.reservations),
+        ),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _landingScroll.dispose();
+    super.dispose();
+  }
+
+  void _toggleMenu(_Menu menu) {
+    setState(() => _menu = _menu == menu ? null : menu);
+  }
+
+  void _open(_Destination destination) {
+    setState(() {
+      _destination = destination;
+      _menu = null;
+      _visited.add(destination);
+    });
+  }
+
+  void _openHome() {
+    _open(_Destination.home);
+    if (_landingScroll.hasClients) _landingScroll.jumpTo(0);
+  }
+
+  void _openHowItWorks() {
+    _open(_Destination.home);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _howItWorks.currentContext;
+      if (target != null && _destination == _Destination.home) {
+        Scrollable.ensureVisible(target);
+      }
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: _selectedIndex == 1
-          ? requestAppBar(
-              context,
-              page: 'Papan request',
-              height: 68,
-              navigateFromBoard: _selectTab,
-              onDashboard: () => _requestBoardKey.currentState?.openDashboard(),
-            )
-          : AppBar(title: const Text('Food Rescue')),
-      body: SafeArea(
-        child: IndexedStack(
-          index: _selectedIndex,
-          children: [
-            const SupplyListingPage(),
-            if (_requestTabVisited)
-              RequestBoardPage(
-                key: _requestBoardKey,
-                service: _requestService,
-                reservationService: _reservationService,
-              )
-            else
-              const SizedBox.shrink(),
-            if (_reservationTabVisited)
-              ReservationInboxPage(service: _reservationService)
-            else
-              const SizedBox.shrink(),
-            const PickupPage(),
-          ],
+    final footer = MobileAppFooter(
+      onHome: _openHome,
+      onSupply: () => _open(_Destination.supply),
+      onRequests: () => _open(_Destination.requests),
+      onHowItWorks: _openHowItWorks,
+      onReservations: () => _open(_Destination.reservations),
+      onPickup: () => _open(_Destination.pickup),
+    );
+
+    final shell = PopScope(
+      canPop: _menu == null && _destination == _Destination.home,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (_menu != null) {
+          setState(() => _menu = null);
+        } else {
+          _openHome();
+        }
+      },
+      child: Scaffold(
+        appBar: MobileAppHeader(
+          onHome: _openHome,
+          onMenu: () => _toggleMenu(_Menu.navigation),
+          menuOpen: _menu == _Menu.navigation,
+          onAccount: _user != null ? () => _toggleMenu(_Menu.account) : null,
+          accountOpen: _menu == _Menu.account,
+        ),
+        body: SafeArea(
+          top: false,
+          child: LayoutBuilder(
+            builder: (context, constraints) => Column(
+              children: [
+                if (_menu != null)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: constraints.maxHeight * .65,
+                    ),
+                    child: _NavigationMenu(
+                      destinations: _menu == _Menu.account
+                          ? _activityDestinations
+                          : [
+                              ..._publicDestinations,
+                              if (_user == null) ..._activityDestinations,
+                            ],
+                      selected: _destination,
+                      onSelected: _open,
+                      actions: [
+                        if (_menu == _Menu.account) ...[
+                          ('Profil', _openAccount),
+                          ('Request saya', _openMyRequests),
+                          if (!_loggingOut) ('Keluar', _logout),
+                        ] else if (!_checkingSession && _user == null) ...[
+                          ('Masuk', _openAccount),
+                          ('Daftar', () => _openAccount(register: true)),
+                        ],
+                      ],
+                    ),
+                  ),
+                Expanded(
+                  child: IndexedStack(
+                    index: _destination.index,
+                    sizing: StackFit.expand,
+                    children: [
+                      LandingPage(
+                        controller: _landingScroll,
+                        howItWorksKey: _howItWorks,
+                        onSupply: () => _open(_Destination.supply),
+                        onRequests: () => _open(_Destination.requests),
+                        onOffer: _offerSupply,
+                        onRegister: !_checkingSession && _user == null
+                            ? () => _openAccount(register: true)
+                            : null,
+                        footer: footer,
+                      ),
+                      if (_visited.contains(_Destination.supply))
+                        SupplyListingPage(
+                          key: ValueKey(_supplyRevision),
+                          api: widget.api,
+                          user: _user,
+                          onLogin: _openAccount,
+                          onClaim: () => _open(_Destination.reservations),
+                          footer: footer,
+                        )
+                      else
+                        const SizedBox.shrink(),
+                      if (_visited.contains(_Destination.requests))
+                        RequestBoardPage(
+                          key: _requestBoardKey,
+                          service: _requestService,
+                          reservationService: _reservationService,
+                          onSignIn: _signInForRequests,
+                          footer: footer,
+                        )
+                      else
+                        const SizedBox.shrink(),
+                      if (_visited.contains(_Destination.reservations))
+                        ReservationInboxPage(
+                          service: _reservationService,
+                          footer: const TransactionFooter(),
+                        )
+                      else
+                        const SizedBox.shrink(),
+                      if (_visited.contains(_Destination.pickup))
+                        PickupPage(
+                          pickupService: _pickupService,
+                          reservationService: _reservationService,
+                          footer: const TransactionFooter(),
+                        )
+                      else
+                        const SizedBox.shrink(),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: _selectTab,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.inventory_2_outlined),
-            label: 'Supply',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.assignment_outlined),
-            label: 'Request',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.handshake_outlined),
-            label: 'Reservasi',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.event_available_outlined),
-            label: 'Pickup',
-          ),
+    );
+    return ColoredBox(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: shell,
+        ),
+      ),
+    );
+  }
+}
+
+class _NavigationMenu extends StatelessWidget {
+  const _NavigationMenu({
+    required this.destinations,
+    required this.selected,
+    required this.onSelected,
+    required this.actions,
+  });
+
+  final List<_Destination> destinations;
+  final _Destination selected;
+  final ValueChanged<_Destination> onSelected;
+  final List<(String, VoidCallback)> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Material(
+      color: colors.surface,
+      shape: Border(bottom: BorderSide(color: colors.outlineVariant)),
+      child: ListView(
+        primary: false,
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.pageInset,
+          0,
+          AppSpacing.pageInset,
+          AppSpacing.large,
+        ),
+        children: [
+          for (final destination in destinations)
+            ListTile(
+              title: Text(destination.label),
+              titleTextStyle: theme.textTheme.labelLarge,
+              minTileHeight: 48,
+              selected: destination == selected,
+              selectedColor: colors.onPrimaryContainer,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+              onTap: () => onSelected(destination),
+            ),
+          for (final (label, action) in actions)
+            ListTile(
+              title: Text(label),
+              titleTextStyle: theme.textTheme.labelLarge,
+              minTileHeight: 48,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+              onTap: action,
+            ),
         ],
       ),
     );

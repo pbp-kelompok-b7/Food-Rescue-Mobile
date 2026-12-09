@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../api/api_exception.dart';
 import '../../models/resource_request.dart';
+import '../../models/user_ref.dart';
 import '../../services/request_service.dart';
 import '../../services/reservation_service.dart';
 import '../../theme/app_spacing.dart';
@@ -21,6 +22,7 @@ class RequestDetailPage extends StatefulWidget {
     required this.reservationService,
     this.owned = false,
     this.onChanged,
+    this.onSignIn,
   });
 
   final int requestId;
@@ -28,6 +30,7 @@ class RequestDetailPage extends StatefulWidget {
   final ReservationService reservationService;
   final bool owned;
   final void Function({required bool removed})? onChanged;
+  final Future<UserRef?> Function()? onSignIn;
 
   @override
   State<RequestDetailPage> createState() => _RequestDetailPageState();
@@ -76,7 +79,9 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
       return;
     }
     if (viewer == null) {
-      final signedIn = await showRequestSignIn(context, widget.service);
+      final signedIn =
+          await (widget.onSignIn?.call() ??
+              showRequestSignIn(context, widget.service));
       if (!mounted || signedIn == null) return;
       if (signedIn.id == request.owner?.id) {
         _reload();
