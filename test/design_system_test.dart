@@ -1,10 +1,13 @@
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:food_rescue_mobile/api/api_client.dart';
 import 'package:food_rescue_mobile/data/food_rescue_api.dart';
 import 'package:food_rescue_mobile/main.dart';
 import 'package:food_rescue_mobile/screens/account_page.dart';
+import 'package:food_rescue_mobile/screens/home_page.dart';
 import 'package:food_rescue_mobile/screens/supply_listing_page.dart';
+import 'package:food_rescue_mobile/services/request_service.dart';
 import 'package:food_rescue_mobile/theme/app_theme.dart';
 import 'package:food_rescue_mobile/widgets/status_badge.dart';
 
@@ -29,7 +32,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('app applies the shared theme and opens modules from the menu', (
+  testWidgets('the shared menu opens Request Board and Supply Listing', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -37,10 +40,16 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
 
-    await tester.pumpWidget(FoodRescueApp(api: _PreviewApi()));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: HomePage(
+          api: _PreviewApi(),
+          requestService: RequestService(_PreviewRequestClient()),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
-    final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
-    expect(app.theme, same(AppTheme.light));
     expect(
       find.text('Makanan berlebih? Bagikan, jangan buang.'),
       findsOneWidget,
@@ -51,7 +60,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ListTile, 'Papan request'));
     await tester.pumpAndSettle();
-    expect(find.text('Request Board'), findsOneWidget);
+    expect(find.text('Yang kamu punya, mereka butuhkan.'), findsOneWidget);
     expect(find.byTooltip('Tutup navigasi'), findsNothing);
 
     await tester.tap(find.byTooltip('Buka navigasi'));
@@ -59,11 +68,35 @@ void main() {
     await tester.tap(find.widgetWithText(ListTile, 'Cari resource'));
     await tester.pumpAndSettle();
     expect(find.text('Surplus ketemu manfaat.'), findsOneWidget);
-    expect(find.text('Request Board'), findsNothing);
+    expect(find.text('Yang kamu punya, mereka butuhkan.'), findsNothing);
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Surplus ketemu manfaat.'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Request saya opens from the signed-in account menu', (
+    tester,
+  ) async {
+    final requestClient = _PreviewRequestClient();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: HomePage(
+          api: _PreviewApi(user: {'id': 7, 'display_name': 'Pengguna'}),
+          requestService: RequestService(requestClient),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Akun saya'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Request saya'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Request saya'), findsOneWidget);
+    expect(requestClient.scopes, contains('mine'));
     expect(tester.takeException(), isNull);
   });
 
@@ -138,11 +171,24 @@ void main() {
 }
 
 class _PreviewApi extends FoodRescueApi {
-  _PreviewApi() : super('http://127.0.0.1/api/v1/', CookieJar());
+  _PreviewApi({this.user}) : super('http://127.0.0.1/api/v1/', CookieJar());
+
+  final Json? user;
 
   @override
-  Future<Json?> session() async => null;
+  Future<Json?> session() async => user;
 
   @override
   Future<Json> listings(Json filters) async => {'results': <Json>[]};
+}
+
+class _PreviewRequestClient extends ApiClient {
+  final scopes = <String?>[];
+
+  @override
+  Future<dynamic> get(String path, {Json? query}) async {
+    if (path != '/requests/') throw StateError('Unexpected test path: $path');
+    scopes.add(query?['scope'] as String?);
+    return {'count': 0, 'results': <Json>[]};
+  }
 }

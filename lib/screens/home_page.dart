@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../data/food_rescue_api.dart';
+import '../models/user_ref.dart';
 import '../services/pickup_service.dart';
+import '../services/request_service.dart';
 import '../services/reservation_service.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/mobile_app_footer.dart';
@@ -28,10 +30,16 @@ enum _Destination {
 enum _Menu { navigation, account }
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, required this.api, this.reservationService});
+  const HomePage({
+    super.key,
+    required this.api,
+    this.reservationService,
+    this.requestService,
+  });
 
   final FoodRescueApi api;
   final ReservationService? reservationService;
+  final RequestService? requestService;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -49,6 +57,7 @@ class _HomePageState extends State<HomePage> {
 
   final _landingScroll = ScrollController();
   final _howItWorks = GlobalKey();
+  final _requestBoardKey = GlobalKey<RequestBoardPageState>();
   final _visited = <_Destination>{};
   late final _activityApi = ApiClient(
     baseUrl: widget.api.baseUrl,
@@ -57,6 +66,8 @@ class _HomePageState extends State<HomePage> {
   late final ReservationService _reservationService =
       widget.reservationService ?? ReservationService(_activityApi);
   late final _pickupService = PickupService(_activityApi);
+  late final _requestService =
+      widget.requestService ?? RequestService(_activityApi);
 
   _Destination _destination = _Destination.home;
   _Menu? _menu;
@@ -99,16 +110,36 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  Future<Json?> _openAccount({bool register = false}) async {
+  Future<Json?> _openAccount({
+    bool register = false,
+    bool signIn = false,
+  }) async {
     setState(() => _menu = null);
     final user = await Navigator.of(context).push<Json>(
       MaterialPageRoute(
-        builder: (_) =>
-            AccountPage(api: widget.api, user: _user, register: register),
+        builder: (_) => AccountPage(
+          api: widget.api,
+          user: signIn ? null : _user,
+          register: register,
+        ),
       ),
     );
     if (mounted && user != null) _setUser(user);
-    return _user;
+    return signIn ? user : _user;
+  }
+
+  Future<UserRef?> _signInForRequests() async {
+    final user = await _openAccount(signIn: true);
+    return user == null ? null : UserRef.fromJson(user);
+  }
+
+  void _openMyRequests() {
+    _open(_Destination.requests);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _destination == _Destination.requests) {
+        _requestBoardKey.currentState?.openDashboard();
+      }
+    });
   }
 
   Future<void> _logout() async {
@@ -236,6 +267,7 @@ class _HomePageState extends State<HomePage> {
                       actions: [
                         if (_menu == _Menu.account) ...[
                           ('Profil', _openAccount),
+                          ('Request saya', _openMyRequests),
                           if (!_loggingOut) ('Keluar', _logout),
                         ] else if (!_checkingSession && _user == null) ...[
                           ('Masuk', _openAccount),
@@ -271,10 +303,16 @@ class _HomePageState extends State<HomePage> {
                         )
                       else
                         const SizedBox.shrink(),
-                      _ModulePreview(
-                        footer: footer,
-                        child: const RequestBoardPage(),
-                      ),
+                      if (_visited.contains(_Destination.requests))
+                        RequestBoardPage(
+                          key: _requestBoardKey,
+                          service: _requestService,
+                          reservationService: _reservationService,
+                          onSignIn: _signInForRequests,
+                          footer: footer,
+                        )
+                      else
+                        const SizedBox.shrink(),
                       if (_visited.contains(_Destination.reservations))
                         ReservationInboxPage(
                           service: _reservationService,
@@ -361,26 +399,6 @@ class _NavigationMenu extends StatelessWidget {
             ),
         ],
       ),
-    );
-  }
-}
-
-// The starter module pages are non-scrollable. Their eventual list screens
-// can render the footer at the end of their own scroll content.
-class _ModulePreview extends StatelessWidget {
-  const _ModulePreview({required this.child, required this.footer});
-
-  final Widget child;
-  final Widget footer;
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomScrollView(
-      primary: false,
-      slivers: [
-        SliverFillRemaining(hasScrollBody: false, child: child),
-        SliverToBoxAdapter(child: footer),
-      ],
     );
   }
 }
