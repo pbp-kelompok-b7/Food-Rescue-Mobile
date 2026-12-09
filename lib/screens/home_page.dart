@@ -322,6 +322,11 @@ class _HomePageState extends State<HomePage> {
                           service: _requestService,
                           reservationService: _reservationService,
                           onSignIn: _signInForRequests,
+                          onBrowseListings: () {
+                            Navigator.of(context)
+                                .popUntil((route) => route.isFirst);
+                            _open(_Destination.supply);
+                          },
                           footer: footer,
                         )
                       else
