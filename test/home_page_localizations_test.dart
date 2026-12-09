@@ -7,6 +7,7 @@ import 'package:food_rescue_mobile/data/food_rescue_api.dart';
 import 'package:food_rescue_mobile/models/reservation.dart';
 import 'package:food_rescue_mobile/models/user_ref.dart';
 import 'package:food_rescue_mobile/screens/home_page.dart';
+import 'package:food_rescue_mobile/screens/reservations/reservation_inbox_page.dart';
 import 'package:food_rescue_mobile/services/reservation_service.dart';
 
 void main() {
@@ -25,13 +26,26 @@ void main() {
 
     expect(find.widgetWithText(AppBar, 'food rescue'), findsOneWidget);
     expect(tester.getSize(find.byType(AppBar)).width, 480);
+    await tester.tap(find.byTooltip('Buka navigasi'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ListTile, 'Reservasi saya'), findsNothing);
     await tester.tap(find.byTooltip('Akun saya'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Reservasi'));
+    await tester.tap(find.widgetWithText(ListTile, 'Reservasi saya'));
     await tester.pumpAndSettle();
 
     expect(find.text('Reservasi saya'), findsOneWidget);
     expect(find.byTooltip('Akun saya'), findsOneWidget);
+    final reservationScroll = find.descendant(
+      of: find.byType(ReservationInboxPage),
+      matching: find.byType(Scrollable),
+    ).first;
+    await tester.scrollUntilVisible(
+      find.text('Periksa kondisi sebelum reservasi.'),
+      240,
+      scrollable: reservationScroll,
+    );
+    expect(find.text('Periksa kondisi sebelum reservasi.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

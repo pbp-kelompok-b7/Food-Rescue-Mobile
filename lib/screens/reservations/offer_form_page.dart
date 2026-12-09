@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../api/api_client.dart';
 import '../../api/api_exception.dart';
+import '../../models/request_amount.dart';
 import '../../services/reservation_service.dart';
 import '../../theme/app_spacing.dart';
 import '../../widgets/resource_location_fields.dart';
@@ -236,12 +237,19 @@ class _OfferFormPageState extends State<OfferFormPage> {
     requiredText('description', _descriptionController.text, 5000);
     requiredText('condition', _conditionController.text, 1000);
 
-    final quantity = double.tryParse(_quantityController.text.trim());
-    final remaining = double.tryParse(
-      request['quantity_remaining']?.toString() ?? '',
+    final unit = request['unit']?.toString() ?? '';
+    final quantity = resourceQuantityAmount(
+      _quantityController.text,
+      unit: unit,
     );
-    if (quantity == null || !quantity.isFinite || quantity <= 0) {
-      errors['quantity'] = 'Masukkan jumlah lebih dari nol.';
+    final remaining = requestDecimalAmount(
+      request['quantity_remaining']?.toString(),
+      places: 3,
+    );
+    if (quantity == null) {
+      errors['quantity'] = unit.toLowerCase() == 'kg'
+          ? 'Masukkan jumlah lebih dari nol dengan maksimal 3 angka desimal.'
+          : 'Masukkan jumlah lebih dari nol dalam bilangan bulat.';
     } else if (remaining != null && quantity > remaining) {
       errors['quantity'] = 'Jumlah melebihi sisa kebutuhan request.';
     }
@@ -342,7 +350,7 @@ class _OfferFormPageState extends State<OfferFormPage> {
       'packaging_status': _packagingStatusController.text.trim().isEmpty
           ? null
           : _packagingStatusController.text.trim(),
-      'quantity': _quantityController.text.trim(),
+      'quantity': requestDecimalInput(_quantityController.text),
       'resource_deadline': _deadline!.toUtc().toIso8601String(),
     };
 

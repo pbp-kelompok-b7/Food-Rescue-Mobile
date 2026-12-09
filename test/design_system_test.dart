@@ -58,6 +58,9 @@ void main() {
 
     await tester.tap(find.byTooltip('Buka navigasi'));
     await tester.pumpAndSettle();
+    expect(find.widgetWithText(ListTile, 'Reservasi'), findsNothing);
+    expect(find.widgetWithText(ListTile, 'Pickup'), findsNothing);
+    expect(find.text('Aktivitas'), findsNothing);
     await tester.tap(find.widgetWithText(ListTile, 'Papan request'));
     await tester.pumpAndSettle();
     expect(find.text('Yang kamu punya, mereka butuhkan.'), findsOneWidget);

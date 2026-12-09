@@ -216,8 +216,16 @@ class _HomePageState extends State<HomePage> {
     _open(_Destination.reservations);
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) =>
-            ClaimFormPage(listingId: listingId, service: _reservationService),
+        builder: (_) => ClaimFormPage(
+          listingId: listingId,
+          service: _reservationService,
+          onHome: _closeRouteThenOpenHome,
+          onMenu: () => _closeRouteThenToggleMenu(_Menu.navigation),
+          onBackToListing: _closeRouteThenOpenSupply,
+          onAccount: _user != null
+              ? () => _closeRouteThenToggleMenu(_Menu.account)
+              : null,
+        ),
       ),
     );
     if (mounted) setState(() => _reservationRevision++);
@@ -250,6 +258,21 @@ class _HomePageState extends State<HomePage> {
   void _openHome() {
     _open(_Destination.home);
     if (_landingScroll.hasClients) _landingScroll.jumpTo(0);
+  }
+
+  void _closeRouteThenOpenHome() {
+    Navigator.of(context).pop();
+    _openHome();
+  }
+
+  void _closeRouteThenOpenSupply() {
+    Navigator.of(context).pop();
+    _open(_Destination.supply);
+  }
+
+  void _closeRouteThenToggleMenu(_Menu menu) {
+    Navigator.of(context).pop();
+    _toggleMenu(menu);
   }
 
   void _openHowItWorks() {
@@ -422,8 +445,14 @@ class _HomePageState extends State<HomePage> {
                         ReservationInboxPage(
                           key: ValueKey(_reservationRevision),
                           service: _reservationService,
-                          footer: const TransactionFooter(),
+                          footer: footer,
                           onBrowseListings: () => _open(_Destination.supply),
+                          onHome: _closeRouteThenOpenHome,
+                          onMenu: () =>
+                              _closeRouteThenToggleMenu(_Menu.navigation),
+                          onAccount: _user != null
+                              ? () => _closeRouteThenToggleMenu(_Menu.account)
+                              : null,
                         )
                       else
                         const SizedBox.shrink(),
