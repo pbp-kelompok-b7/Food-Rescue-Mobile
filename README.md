@@ -368,3 +368,41 @@ Dalam pengerjaan Food Rescue Mobile, saya menggunakan Codex sebagai alat bantu u
 - Memeriksa file yang akan dimasukkan ke setiap commit serta melakukan commit dan push secara manual.
 
 Referensi log chat: https://chatgpt.com/s/cx_6b19485c9928819192f252a69de75641
+
+### Fiqhi Deski Ismail — 2506534245
+
+#### Overview
+
+Dalam pengerjaan Food Rescue Mobile, saya menggunakan Codex sebagai alat bantu untuk mengembangkan modul Supply Listing dan Shared Foundation, termasuk beranda, autentikasi, profil, dan dashboard.
+
+- Memberikan repository web dan backend, pembagian modul, Technical Design & API Contract, serta desain Figma sebagai acuan implementasi aplikasi Flutter.
+- Menggunakan Codex untuk membantu membuat layout, form, navigasi, model JSON, dan integrasi API Django pada alur daftar, detail, buat, edit, tutup, serta hapus atau arsipkan supply.
+- Menggunakan Codex untuk membantu integrasi login email, Google Sign-In pada Android dan web, profil, dashboard, cookie session, dan CSRF. Implementasi Google Sign-In tetap memerlukan konfigurasi OAuth dan pengujian akun nyata.
+- Menggunakan Codex untuk membantu meninjau integrasi antar modul, memperbaiki bug, menyelesaikan konflik Git, menyiapkan commit dan pull request, serta mengatur workflow pengujian dan rilis APK melalui GitHub Actions.
+- Menggunakan Codex untuk membantu menyusun dan menjalankan tes otomatis serta pengujian lokal dengan dua akun, termasuk alur listing, klaim, penerimaan reservasi, penjadwalan pickup, dan konfirmasi penerimaan.
+
+#### Strategi Prompting
+
+- Menentukan tanggung jawab modul dan memberikan batasan pengerjaan, mulai dari latihan konsep Flutter sampai implementasi fitur proyek.
+- Menyertakan screenshot Figma, hasil tampilan aplikasi, potongan kode, pesan error, dan hasil audit saat meminta penjelasan atau perbaikan.
+- Meminta Codex memeriksa repository dan kontrak API yang sudah ada, melakukan pull sebelum perubahan, serta mempertahankan perubahan anggota lain saat menyelesaikan konflik.
+- Memberikan koreksi ketika hasil layout, navigasi, atau ruang lingkup perubahan tidak sesuai, kemudian meminta revisi berdasarkan contoh yang lebih spesifik.
+- Meminta verifikasi melalui analisis statis, tes otomatis, HTTP ke Django lokal, dan interaksi browser agar hasil tidak hanya dinilai dari kode yang berhasil dikompilasi.
+
+#### Keterbatasan AI
+
+- Codex sempat bekerja pada repository latihan yang bukan repository proyek, sehingga lokasi pengerjaan perlu ditegaskan kembali.
+- Beberapa layout dan alur awal belum sesuai dengan desain mobile di Figma dan memerlukan beberapa kali koreksi melalui screenshot.
+- Penambahan field judul dan deskripsi Request menimbulkan ketidaksesuaian dengan versi API yang digunakan dalam audit lain. Versi backend dan kontrak yang benar-benar dipakai perlu diperiksa, bukan hanya mengandalkan hasil tes pada backend lokal yang berbeda.
+- Tes yang lulus pada alur normal belum mencakup seluruh kasus. Audit berikutnya masih menemukan masalah pada dialog tutup atau tolak, refresh halaman, serta nilai awal jadwal pickup dengan deadline pendek.
+- Codex sempat menafsirkan larangan build Android untuk pengujian lokal sebagai perubahan workflow rilis menjadi manual. Tujuan pengujian lokal dan kebutuhan distribusi APK perlu dijelaskan secara terpisah.
+- Pengujian UI sempat terhambat timeout layanan pencarian lokasi. Alur transaksi kemudian diuji memakai lokasi fixture pada database lokal, sehingga keberhasilan alur tersebut tidak membuktikan layanan lokasi eksternal maupun konfigurasi production sudah berjalan.
+
+#### Perbaikan Manual
+
+- Membandingkan hasil aplikasi dengan Figma dan menunjukkan bagian yang perlu direvisi, seperti panel intro, filter, kartu listing, tombol akun, dan tampilan untuk pengguna yang sudah login.
+- Mengoreksi repository tujuan, pembagian tanggung jawab, platform pengujian, serta batasan commit, push, dan deployment selama pengerjaan.
+- Meninjau hasil audit dan mempertanyakan kesimpulan pengujian yang terlalu luas, lalu meminta pemeriksaan ulang terhadap alur pengguna dan perbedaan versi backend.
+- Memeriksa requirement tugas terkait APK dan GitHub Release, mengoreksi perubahan workflow, serta menjalankan workflow rilis dengan pilihan build dan publish yang sesuai.
+
+Referensi log chat: https://chatgpt.com/share/6b19890f-fa30-83ec-8b54-fc24331b1c10
