@@ -2,12 +2,47 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:food_rescue_mobile/api/api_client.dart';
+import 'package:food_rescue_mobile/models/reservation.dart';
+import 'package:food_rescue_mobile/models/user_ref.dart';
 import 'package:food_rescue_mobile/screens/home_page.dart';
+import 'package:food_rescue_mobile/services/reservation_service.dart';
 
 void main() {
-  testWidgets('home page builds under the app MaterialApp', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: HomePage()));
+  testWidgets('an existing session opens activities from the account menu', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(home: HomePage(reservationService: _SignedInReservations())),
+    );
+    await tester.pumpAndSettle();
 
-    expect(find.text('Food Rescue'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'food rescue'), findsOneWidget);
+    expect(tester.getSize(find.byType(AppBar)).width, 480);
+    await tester.tap(find.byTooltip('Akun saya'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Reservasi'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Reservasi saya'), findsOneWidget);
+    expect(find.byTooltip('Akun saya'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
+}
+
+class _SignedInReservations extends ReservationService {
+  _SignedInReservations() : super(ApiClient());
+
+  @override
+  Future<UserRef?> currentViewer() async =>
+      const UserRef(id: 7, displayName: 'Pengguna');
+
+  @override
+  Future<ReservationPage> list({
+    String? role,
+    String? status,
+    String? sourceType,
+    int? page,
+    int? pageSize,
+  }) async => const ReservationPage(count: 0, results: []);
 }

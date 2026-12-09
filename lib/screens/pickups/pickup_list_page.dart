@@ -18,10 +18,12 @@ class PickupListPage extends StatefulWidget {
     super.key,
     this.pickupService,
     this.reservationService,
+    this.footer,
   });
 
   final PickupService? pickupService;
   final ReservationService? reservationService;
+  final Widget? footer;
 
   @override
   State<PickupListPage> createState() => _PickupListPageState();
@@ -253,6 +255,10 @@ class _PickupListPageState extends State<PickupListPage> {
               child: const Text('Berikutnya'),
             ),
           ]),
+        if (widget.footer case final Widget footer) ...[
+          const SizedBox(height: AppSpacing.extraLarge),
+          footer,
+        ],
         ],
         ],
       ),
