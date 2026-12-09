@@ -1,6 +1,7 @@
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
+import 'package:flutter/foundation.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -13,7 +14,7 @@ class ApiFailure implements Exception {
 }
 
 class FoodRescueApi {
-  FoodRescueApi(String baseUrl, CookieJar cookies, {Dio? client})
+  FoodRescueApi(String baseUrl, CookieJar? cookies, {Dio? client})
     : _client = client ?? Dio() {
     _client.options
       ..baseUrl = '${baseUrl.replaceFirst(RegExp(r'/+$'), '')}/'
@@ -22,12 +23,16 @@ class FoodRescueApi {
       ..headers = {'Accept': 'application/json'}
       ..followRedirects = false
       ..validateStatus = (_) => true;
-    _client.interceptors.add(CookieManager(cookies));
+    if (!kIsWeb && cookies != null) {
+      _client.interceptors.add(CookieManager(cookies));
+    }
   }
 
   static const defaultBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://10.0.2.2:8000/api/v1/',
+    defaultValue: kIsWeb
+        ? 'http://localhost:8017/api/v1/'
+        : 'http://10.0.2.2:8000/api/v1/',
   );
 
   final Dio _client;
@@ -45,7 +50,11 @@ class FoodRescueApi {
         path,
         data: body,
         queryParameters: query,
-        options: Options(method: method, headers: headers),
+        options: Options(
+          method: method,
+          headers: headers,
+          extra: {if (kIsWeb) 'withCredentials': true},
+        ),
       );
     } on DioException {
       throw const ApiFailure('Tidak dapat terhubung ke Food Rescue.');
@@ -84,7 +93,7 @@ class FoodRescueApi {
       method: method,
       body: body,
       headers: {
-        'Origin': Uri.parse(_client.options.baseUrl).origin,
+        if (!kIsWeb) 'Origin': Uri.parse(_client.options.baseUrl).origin,
         'X-CSRFToken': csrf['csrf_token'] as String,
       },
     );

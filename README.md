@@ -193,6 +193,21 @@ fingerprint signing Android di proyek OAuth, lalu tambahkan
 `--dart-define=GOOGLE_SERVER_CLIENT_ID=<web-client-id>`. Gunakan client ID yang
 sama di Django. Tanpa konfigurasi ini, aplikasi menyediakan autentikasi email.
 
+### Uji lokal di Chrome
+
+Jalankan Django/PostgreSQL lokal dengan `localhost` dalam
+`DJANGO_ALLOWED_HOSTS`. Sertakan `http://localhost:5173` pada
+`CORS_ALLOWED_ORIGINS` dan `CSRF_TRUSTED_ORIGINS`. Gunakan nama host
+`localhost` untuk aplikasi dan API agar cookie session tetap berada pada
+situs yang sama.
+
+```powershell
+flutter run -d chrome --web-hostname localhost --web-port 5173 --dart-define=API_BASE_URL=http://localhost:8018/api/v1/
+```
+
+Sesuaikan port API dengan proses Django lokal. Login email tersedia di Chrome
+dan browser menyimpan cookie session.
+
 ## Scope & Safety Notes
 
 ### Scope

@@ -18,10 +18,13 @@ Future<void> main() async {
       yield LicenseEntryWithLineBreaks([family], license);
     }
   });
-  final storage = await getApplicationSupportDirectory();
-  final cookies = PersistCookieJar(
-    storage: FileStorage('${storage.path}/cookies'),
-  );
+  final cookies = kIsWeb
+      ? null
+      : PersistCookieJar(
+          storage: FileStorage(
+            '${(await getApplicationSupportDirectory()).path}/cookies',
+          ),
+        );
   runApp(
     FoodRescueApp(api: FoodRescueApi(FoodRescueApi.defaultBaseUrl, cookies)),
   );
