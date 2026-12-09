@@ -38,6 +38,12 @@ class _AccountPageState extends State<AccountPage> {
   static const _serverClientId = String.fromEnvironment(
     'GOOGLE_SERVER_CLIENT_ID',
   );
+  static const _configuredWebClientId = String.fromEnvironment(
+    'GOOGLE_WEB_CLIENT_ID',
+  );
+  static const _webClientId = _configuredWebClientId == ''
+      ? _serverClientId
+      : _configuredWebClientId;
   static Future<void>? _googleInitialization;
   StreamSubscription<GoogleSignInAuthenticationEvent>? _googleEvents;
   bool _webGoogleReady = false;
@@ -57,7 +63,7 @@ class _AccountPageState extends State<AccountPage> {
   @override
   void initState() {
     super.initState();
-    if (kIsWeb && !_profile && _serverClientId.isNotEmpty) {
+    if (kIsWeb && !_profile && _webClientId.isNotEmpty) {
       unawaited(_initializeWebGoogle());
     }
     final user = widget.user;
@@ -127,7 +133,7 @@ class _AccountPageState extends State<AccountPage> {
     try {
       final google = GoogleSignIn.instance;
       await (_googleInitialization ??= google.initialize(
-        clientId: _serverClientId,
+        clientId: _webClientId,
       ));
       if (!mounted) return;
       _googleEvents = google.authenticationEvents.listen(
@@ -265,12 +271,12 @@ class _AccountPageState extends State<AccountPage> {
                       onPressed:
                           _working ||
                               (kIsWeb &&
-                                  _serverClientId.isNotEmpty &&
+                                  _webClientId.isNotEmpty &&
                                   !_webGoogleFailed)
                           ? null
                           : kIsWeb
                           ? () => setState(
-                              () => _error = _serverClientId.isEmpty
+                              () => _error = _webClientId.isEmpty
                                   ? 'Google Sign-In belum dikonfigurasi. Gunakan email dan kata sandi.'
                                   : 'Google Sign-In gagal dimuat. Muat ulang halaman atau gunakan email.',
                             )

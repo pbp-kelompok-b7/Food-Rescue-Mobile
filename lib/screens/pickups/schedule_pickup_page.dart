@@ -64,7 +64,7 @@ class SchedulePickupPage extends StatefulWidget {
 
 class _SchedulePickupPageState extends State<SchedulePickupPage> {
   late DateTime _date;
-  TimeOfDay _time = TimeOfDay.now();
+  late TimeOfDay _time;
   final _instructions = TextEditingController();
   String? _scheduleError;
   String? _sessionExpiredMessage;
@@ -78,13 +78,11 @@ class _SchedulePickupPageState extends State<SchedulePickupPage> {
   void initState() {
     super.initState();
     if (widget.terms == null) _loadReservationSummary();
-    final now = _nowWib;
-    final tomorrow = DateTime.utc(now.year, now.month, now.day + 1);
-    final deadline = _deadlineWib;
-    _date = tomorrow.isBefore(deadline)
-        ? tomorrow
-        : DateTime.utc(now.year, now.month, now.day);
-    _time = TimeOfDay.fromDateTime(now.add(const Duration(hours: 1)));
+    final suggested = _minuteFloor(_nowWib.add(const Duration(hours: 1)));
+    final last = _lastAvailableMinute;
+    final initial = suggested.isAfter(last) ? last : suggested;
+    _date = initial;
+    _time = TimeOfDay.fromDateTime(initial);
   }
 
   Future<void> _loadReservationSummary() async {
@@ -110,6 +108,20 @@ class _SchedulePickupPageState extends State<SchedulePickupPage> {
 
   DateTime get _deadlineWib =>
       widget.resourceDeadline.toUtc().add(const Duration(hours: 7));
+
+  DateTime _minuteFloor(DateTime value) => DateTime.utc(
+    value.year,
+    value.month,
+    value.day,
+    value.hour,
+    value.minute,
+  );
+
+  DateTime get _firstAvailableMinute =>
+      _minuteFloor(_nowWib).add(const Duration(minutes: 1));
+
+  DateTime get _lastAvailableMinute =>
+      _minuteFloor(_deadlineWib.subtract(const Duration(microseconds: 1)));
 
   DateTime get _scheduledAtWib => DateTime.utc(
     _date.year,
@@ -287,7 +299,7 @@ class _SchedulePickupPageState extends State<SchedulePickupPage> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final location = pickupLocationLabel(widget.location);
-    final canPickDate = DateTime.now().isBefore(widget.resourceDeadline);
+    final canPickDate = !_firstAvailableMinute.isAfter(_lastAvailableMinute);
     final isProvider = widget.currentUserId == widget.providerId;
     final isReceiver = widget.currentUserId == widget.receiverId;
     final reservationAccepted =
@@ -425,8 +437,8 @@ class _SchedulePickupPageState extends State<SchedulePickupPage> {
                     !canPickDate)
                   _accessNotice(
                     context,
-                    'Batas resource sudah lewat',
-                    'Jadwal pickup tidak dapat dibuat setelah batas resource.',
+                    'Tidak ada waktu pickup yang tersedia',
+                    'Jadwal dipilih dalam satuan menit dan harus sebelum batas resource.',
                   ),
                 if (_scheduleError != null && !canSchedule) ...[
                   const SizedBox(height: AppSpacing.small),
@@ -460,11 +472,14 @@ class _SchedulePickupPageState extends State<SchedulePickupPage> {
                                 ? () async {
                                     final picked = await showDatePicker(
                                       context: context,
-                                      initialDate: _date,
-                                      firstDate: _nowWib,
-                                      lastDate: _deadlineWib,
+                                      initialDate:
+                                          _date.isBefore(_firstAvailableMinute)
+                                          ? _firstAvailableMinute
+                                          : _date,
+                                      firstDate: _firstAvailableMinute,
+                                      lastDate: _lastAvailableMinute,
                                     );
-                                    if (picked != null) {
+                                    if (mounted && picked != null) {
                                       setState(() {
                                         _date = picked;
                                         _scheduleError = null;

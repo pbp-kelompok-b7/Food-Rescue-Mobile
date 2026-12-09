@@ -274,7 +274,9 @@ flutter run -d chrome --web-hostname localhost --web-port 5173 --dart-define=API
 ```
 
 Sesuaikan port API dengan proses Django lokal. Login email tersedia di Chrome
-dan browser menyimpan cookie session.
+dan browser menyimpan cookie session. Untuk Google Sign-In di Chrome, tambahkan
+`--dart-define=GOOGLE_WEB_CLIENT_ID=<web-client-id>` dan gunakan client ID yang
+sama di backend Django.
 
 ## Struktur Proyek
 
@@ -306,7 +308,7 @@ flutter build apk --release --dart-define=API_BASE_URL=https://<domain-pws-kelom
 
 ## Deployment APK
 
-APK rilis diunggah sebagai Release di repository GitHub kelompok dan di platform Bitrise, sesuai ketentuan tugas. Build release memakai logo aplikasi kelompok. Saat build untuk distribusi, set `API_BASE_URL` ke domain PWS agar aplikasi yang dipasang pengguna langsung terhubung ke backend production.
+APK rilis diunggah sebagai Release di repository GitHub kelompok dan di platform Bitrise, sesuai ketentuan tugas. Build release memakai logo aplikasi kelompok. Untuk distribusi lewat GitHub Actions, isi variabel repositori `API_BASE_URL` dengan URL HTTPS PWS yang berakhiran `/api/v1`. Tanpa variabel tersebut, CI tetap menguji build web tetapi tidak mengunggah artefak web, dan workflow Android menghentikan build distribusi.
 
 ## Scope & Safety Notes
 

@@ -24,6 +24,7 @@ class PickupListPage extends StatefulWidget {
     this.footer,
     this.onNavigate,
     this.onAccount,
+    this.onSignIn,
   });
 
   final PickupService? pickupService;
@@ -31,6 +32,7 @@ class PickupListPage extends StatefulWidget {
   final Widget? footer;
   final ValueChanged<String>? onNavigate;
   final VoidCallback? onAccount;
+  final Future<bool> Function()? onSignIn;
 
   @override
   State<PickupListPage> createState() => _PickupListPageState();
@@ -49,6 +51,9 @@ class _PickupListPageState extends State<PickupListPage> {
   Object? _loadError;
   String? _scheduleLoadError;
   bool _loading = true;
+  bool get _sessionExpired =>
+      _loadError is ApiException &&
+      (_loadError as ApiException).isUnauthenticated;
   bool _loadingSchedules = false;
   int _page = 1;
   int _loadGeneration = 0;
@@ -66,6 +71,13 @@ class _PickupListPageState extends State<PickupListPage> {
   void dispose() {
     ResourceUpdates.instance.removeListener(_load);
     super.dispose();
+  }
+
+  Future<void> _signInAndReload() async {
+    final signIn = widget.onSignIn;
+    if (signIn == null || !await signIn() || !mounted) return;
+    _page = 1;
+    await _load();
   }
 
   Future<void> _load() async {
@@ -88,10 +100,13 @@ class _PickupListPageState extends State<PickupListPage> {
       try {
         final viewer = await _reservationService.currentViewer();
         if (!_isCurrentLoad(generation)) return;
-        _hasSession = viewer != null;
-        _viewerId = viewer?.id;
-        _viewerHasWhatsapp = viewer?.whatsappNumber?.trim().isNotEmpty == true;
-        if (viewer != null && _role != PickupRole.receiver) {
+        if (viewer == null) {
+          throw ApiException(statusCode: 401, message: 'Sesi berakhir.');
+        }
+        _hasSession = true;
+        _viewerId = viewer.id;
+        _viewerHasWhatsapp = viewer.whatsappNumber?.trim().isNotEmpty == true;
+        if (_role != PickupRole.receiver) {
           final accepted = await _reservationService.list(
             role: 'provider',
             status: 'ACCEPTED',
@@ -110,7 +125,7 @@ class _PickupListPageState extends State<PickupListPage> {
         if (_isCurrentLoad(generation)) {
           setState(() {
             if (error.isUnauthenticated) {
-              _loadError = error;
+              _clearSessionData(error);
             } else {
               _scheduleLoadError = error.displayMessage;
             }
@@ -126,7 +141,15 @@ class _PickupListPageState extends State<PickupListPage> {
         }
       }
     } on ApiException catch (error) {
-      if (_isCurrentLoad(generation)) setState(() => _loadError = error);
+      if (_isCurrentLoad(generation)) {
+        setState(() {
+          if (error.isUnauthenticated) {
+            _clearSessionData(error);
+          } else {
+            _loadError = error;
+          }
+        });
+      }
     } on FormatException catch (error) {
       if (_isCurrentLoad(generation)) setState(() => _loadError = error);
     } finally {
@@ -136,6 +159,15 @@ class _PickupListPageState extends State<PickupListPage> {
 
   bool _isCurrentLoad(int generation) =>
       mounted && generation == _loadGeneration;
+
+  void _clearSessionData(ApiException error) {
+    _loadError = error;
+    _pickupPage = null;
+    _reservationsToSchedule = const [];
+    _hasSession = false;
+    _viewerId = null;
+    _viewerHasWhatsapp = false;
+  }
 
   int? _viewerId;
   bool _viewerHasWhatsapp = false;
@@ -263,7 +295,10 @@ class _PickupListPageState extends State<PickupListPage> {
               message: _loadError is ApiException
                   ? (_loadError as ApiException).displayMessage
                   : (_loadError as FormatException).message,
-              onRetry: _load,
+              onRetry: _sessionExpired
+                  ? (widget.onSignIn == null ? null : _signInAndReload)
+                  : _load,
+              retryLabel: _sessionExpired ? 'Masuk kembali' : 'Coba lagi',
             )
           else if (canShowEmptyState)
             _emptyState(context)

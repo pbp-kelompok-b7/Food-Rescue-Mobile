@@ -13,6 +13,7 @@ class PickupPage extends StatelessWidget {
     this.footer,
     this.onNavigate,
     this.onAccount,
+    this.onSignIn,
   });
 
   final PickupService? pickupService;
@@ -21,6 +22,7 @@ class PickupPage extends StatelessWidget {
   final Widget? footer;
   final ValueChanged<String>? onNavigate;
   final VoidCallback? onAccount;
+  final Future<bool> Function()? onSignIn;
 
   @override
   Widget build(BuildContext context) => PickupListPage(
@@ -29,5 +31,6 @@ class PickupPage extends StatelessWidget {
     footer: footer,
     onNavigate: onNavigate,
     onAccount: onAccount,
+    onSignIn: onSignIn,
   );
 }

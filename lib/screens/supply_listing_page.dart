@@ -5,6 +5,7 @@ import '../data/resource_updates.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../data/food_rescue_api.dart';
+import '../widgets/required_reason_dialog.dart';
 import 'supply_editor.dart';
 
 export 'supply_editor.dart';
@@ -855,52 +856,54 @@ class _SupplyDetailState extends State<SupplyDetailPage> {
   late Future<Json> _future = widget.api.listing(widget.id);
   late Json? _user = widget.user;
   bool _working = false;
-  void _reload() => setState(() => _future = widget.api.listing(widget.id));
+  void _reload() {
+    final listing = widget.api.listing(widget.id);
+    setState(() {
+      _future = listing;
+    });
+  }
 
   Future<void> _manage({required bool delete}) async {
-    final reason = TextEditingController();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(delete ? 'Hapus atau arsipkan listing?' : 'Tutup listing?'),
-        content: delete
-            ? const Text(
-                'Listing dengan riwayat reservasi akan diarsipkan oleh server.',
-              )
-            : TextField(
-                controller: reason,
-                decoration: const InputDecoration(
-                  labelText: 'Alasan penutupan',
-                ),
-              ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
+    String? reason;
+    if (delete) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Hapus atau arsipkan listing?'),
+          content: const Text(
+            'Listing dengan riwayat reservasi akan diarsipkan oleh server.',
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(delete ? 'Hapus / arsipkan' : 'Tutup'),
-          ),
-        ],
-      ),
-    );
-    final detail = reason.text.trim();
-    reason.dispose();
-    if (!mounted || confirmed != true) return;
-    if (!delete && detail.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Masukkan alasan penutupan.')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Hapus / arsipkan'),
+            ),
+          ],
+        ),
       );
-      return;
+      if (confirmed != true) return;
+    } else {
+      reason = await showRequiredReasonDialog(
+        context,
+        title: 'Tutup listing?',
+        fieldLabel: 'Alasan penutupan',
+        cancelLabel: 'Batal',
+        confirmLabel: 'Tutup',
+      );
+      if (reason == null) return;
     }
+    if (!mounted || _working) return;
     setState(() => _working = true);
     try {
       if (delete) {
         await widget.api.deleteListing(widget.id);
         if (mounted) Navigator.pop(context, true);
       } else {
-        await widget.api.closeListing(widget.id, detail);
+        await widget.api.closeListing(widget.id, reason!);
         if (mounted) _reload();
       }
     } on ApiFailure catch (error) {

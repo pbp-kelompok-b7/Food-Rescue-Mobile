@@ -17,6 +17,17 @@ class _FakeReservationService extends ReservationService {
   Reservation reservation;
   final UserRef viewer;
   int listingFetches = 0;
+  String? rejectionReason;
+
+  @override
+  Future<Reservation> reject({
+    required int id,
+    required String reason,
+    required int expectedVersion,
+  }) async {
+    rejectionReason = reason;
+    return reservation;
+  }
 
   @override
   Future<Reservation> detail(int id) async => reservation;
@@ -63,6 +74,7 @@ class _RecordingPickupClient extends ApiClient {
 
   int csrfBootstraps = 0;
   String? scheduledPath;
+  DateTime? scheduledAt;
 
   @override
   Future<void> bootstrapCsrf() async {
@@ -73,6 +85,7 @@ class _RecordingPickupClient extends ApiClient {
   Future<dynamic> post(String path, {Object? body}) async {
     scheduledPath = path;
     final payload = body! as Map<String, dynamic>;
+    scheduledAt = DateTime.parse(payload['scheduled_at'] as String);
     return {
       'id': 9,
       'reservation_id': 24,
@@ -158,8 +171,9 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final client = _RecordingPickupClient();
+    final deadline = DateTime.now().add(const Duration(minutes: 30));
     final service = _FakeReservationService(
-      _pendingReservation(),
+      _pendingReservation(deadline: deadline),
       const UserRef(
         id: 1,
         displayName: 'Dapur Bu Rani',
@@ -198,7 +212,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(client.csrfBootstraps, 1);
     expect(client.scheduledPath, '/reservations/24/pickup/');
+    expect(client.scheduledAt!.isAfter(DateTime.now()), isTrue);
+    expect(client.scheduledAt!.isBefore(deadline), isTrue);
     expect(find.byType(SchedulePickupPage), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('rejects a claim after confirming the reason', (tester) async {
+    tester.view.physicalSize = const Size(390, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final service = _FakeReservationService(
+      _pendingReservation(),
+      const UserRef(id: 1, displayName: 'Dapur Bu Rani'),
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: ReservationDetailPage(id: 24, service: service)),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Tolak claim'));
+    await tester.tap(find.text('Tolak claim'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Resource habis');
+    await tester.tap(find.text('Lanjutkan'));
+    await tester.pumpAndSettle();
+
+    expect(service.rejectionReason, 'Resource habis');
     expect(tester.takeException(), isNull);
   });
 
@@ -229,7 +269,7 @@ void main() {
   });
 }
 
-Reservation _pendingReservation() {
+Reservation _pendingReservation({DateTime? deadline}) {
   final terms = ReservationTerms(
     raw: const {},
     resourceType: 'FOOD',
@@ -240,7 +280,8 @@ Reservation _pendingReservation() {
     quantity: '4.000',
     unit: 'box',
     mode: 'DONATE',
-    resourceDeadline: DateTime(2027, 10, 18, 10).toIso8601String(),
+    resourceDeadline: (deadline ?? DateTime(2027, 10, 18, 10))
+        .toIso8601String(),
   );
   return Reservation(
     id: 24,

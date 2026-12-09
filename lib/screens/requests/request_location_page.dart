@@ -146,7 +146,7 @@ class _RequestLocationInputState extends State<RequestLocationInput> {
   Future<void> _openManualEntry() async {
     final value = await Navigator.of(context).push<RequestLocation>(
       MaterialPageRoute(
-        builder: (_) => _ManualLocationPage(query: _query.text.trim()),
+        builder: (_) => ManualResourceLocationPage(query: _query.text.trim()),
       ),
     );
     if (mounted && widget.enabled && value != null) _select(value);
@@ -255,16 +255,16 @@ class _RequestLocationInputState extends State<RequestLocationInput> {
   }
 }
 
-class _ManualLocationPage extends StatefulWidget {
-  const _ManualLocationPage({required this.query});
+class ManualResourceLocationPage extends StatefulWidget {
+  const ManualResourceLocationPage({super.key, required this.query});
 
   final String query;
 
   @override
-  State<_ManualLocationPage> createState() => _ManualLocationPageState();
+  State<ManualResourceLocationPage> createState() => _ManualLocationPageState();
 }
 
-class _ManualLocationPageState extends State<_ManualLocationPage> {
+class _ManualLocationPageState extends State<ManualResourceLocationPage> {
   late final _label = TextEditingController(text: widget.query);
   final _area = TextEditingController();
   final _latitude = TextEditingController();

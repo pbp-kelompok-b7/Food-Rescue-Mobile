@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../models/request_location.dart';
+import 'requests/request_location_page.dart';
+
 import '../data/food_rescue_api.dart';
 
 class SupplyEditor extends StatefulWidget {
@@ -90,8 +93,8 @@ class _SupplyEditorState extends State<SupplyEditor> {
   Future<void> _findLocation() async {
     final query = _search.text.trim();
     if (_searching) return;
-    if (query.length < 2) {
-      setState(() => _locationError = 'Masukkan minimal dua karakter.');
+    if (query.runes.length < 3 || query.runes.length > 200) {
+      setState(() => _locationError = 'Masukkan 3–200 karakter.');
       return;
     }
     setState(() {
@@ -114,6 +117,20 @@ class _SupplyEditorState extends State<SupplyEditor> {
     }
   }
 
+  Future<void> _enterLocationManually() async {
+    final location = await Navigator.of(context).push<RequestLocation>(
+      MaterialPageRoute(
+        builder: (_) => ManualResourceLocationPage(query: _search.text.trim()),
+      ),
+    );
+    if (!mounted || location == null) return;
+    setState(() {
+      _location = location.toJson();
+      _locations = [];
+      _locationError = null;
+    });
+  }
+
   Future<void> _submit() async {
     if (_saving || !_form.currentState!.validate()) return;
     final location = _location;
@@ -124,7 +141,7 @@ class _SupplyEditorState extends State<SupplyEditor> {
         (_type != _food && _uses.isEmpty)) {
       setState(
         () => _error = location == null
-            ? 'Pilih lokasi pickup dari hasil pencarian.'
+            ? 'Cari lokasi pickup atau isi secara manual.'
             : date == null || !date.isAfter(DateTime.now())
             ? 'Pilih batas pickup di masa depan.'
             : 'Pilih setidaknya satu pemanfaatan bahan organik.',
@@ -278,9 +295,9 @@ class _SupplyEditorState extends State<SupplyEditor> {
                   children: [
                     const Text('Pilihan resource tidak dapat dimuat.'),
                     TextButton(
-                      onPressed: () => setState(
-                        () => _reference = widget.api.referenceData(),
-                      ),
+                      onPressed: () => setState(() {
+                        _reference = widget.api.referenceData();
+                      }),
                       child: const Text('Coba lagi'),
                     ),
                   ],
@@ -449,6 +466,15 @@ class _SupplyEditorState extends State<SupplyEditor> {
                                 child: Text(_searching ? 'Mencari…' : 'Cari'),
                               ),
                             ],
+                          ),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton(
+                              onPressed: _saving || _searching
+                                  ? null
+                                  : _enterLocationManually,
+                              child: const Text('Isi lokasi manual'),
+                            ),
                           ),
                           if (_location != null)
                             Text('Lokasi terpilih: ${_location!['label']}'),
