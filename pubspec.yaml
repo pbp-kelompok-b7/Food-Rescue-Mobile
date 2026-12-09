@@ -7,8 +7,14 @@ environment:
   sdk: ^3.13.7
 
 dependencies:
+  cookie_jar: ^4.0.9
+  dio: ^5.11.1
+  dio_cookie_manager: ^3.5.0
   flutter:
     sdk: flutter
+  flutter_svg: ^2.5.1
+  google_sign_in: ^7.2.0
+  path_provider: ^2.1.6
 
 dev_dependencies:
   flutter_test:
@@ -18,6 +24,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    - assets/design/
     - assets/fonts/Nunito-OFL.txt
     - assets/fonts/Unbounded-OFL.txt
     - assets/fonts/Silkscreen-OFL.txt
