@@ -21,9 +21,13 @@ class ResourceRequest {
     this.quantityAllocated,
     this.quantityFulfilled,
     this.owner,
+    this.title,
+    this.description,
   });
 
   final int id;
+  final String? title;
+  final String? description;
   final String category;
   final String intendedUse;
   final String quantityNeeded;
@@ -51,8 +55,16 @@ class ResourceRequest {
   factory ResourceRequest.fromJson(Map<String, dynamic> json) {
     final location = json['location'] as Map<String, dynamic>;
     final owner = json['owner'];
+    String? optionalText(Object? value) {
+      if (value is! String) return null;
+      final text = value.trim();
+      return text.isEmpty ? null : text;
+    }
+
     return ResourceRequest(
       id: json['id'] as int,
+      title: optionalText(json['title']),
+      description: optionalText(json['description']),
       category: json['category'] as String,
       intendedUse: json['intended_use'] as String,
       quantityNeeded: json['quantity_needed'] as String,

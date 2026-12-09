@@ -3,74 +3,94 @@ import 'package:flutter/material.dart';
 import '../../theme/app_spacing.dart';
 import 'request_display.dart';
 
+const requestDetailPadding = EdgeInsets.fromLTRB(
+  AppSpacing.large,
+  AppSpacing.medium,
+  AppSpacing.large,
+  40,
+);
+
+const requestFormPadding = EdgeInsets.fromLTRB(
+  AppSpacing.pageInset,
+  AppSpacing.medium,
+  AppSpacing.pageInset,
+  40,
+);
+
+typedef RequestPageChrome = ({
+  PreferredSizeWidget Function(BuildContext) appBar,
+  WidgetBuilder footer,
+});
+
 AppBar requestAppBar(
   BuildContext context, {
-  required String page,
-  double height = kToolbarHeight,
-  ValueChanged<int>? navigateFromBoard,
-  VoidCallback? onDashboard,
+  VoidCallback? onHome,
+  VoidCallback? onProfile,
+  List<(String, VoidCallback)> navigation = const [],
 }) {
-  final theme = Theme.of(context);
-  final colors = theme.colorScheme;
-  final navigator = Navigator.of(context);
-  final viewportWidth = MediaQuery.sizeOf(context).width;
-  final sideGutter = viewportWidth > requestMobileWidth
-      ? (viewportWidth - requestMobileWidth) / 2
-      : 0.0;
-  final Widget menu;
-  if (navigateFromBoard == null) {
-    menu = PopupMenuButton<VoidCallback>(
-      tooltip: 'Menu',
-      icon: const Icon(Icons.menu),
-      onSelected: (action) => action(),
-      itemBuilder: (_) => [
-        PopupMenuItem(
-          value: () => navigator.maybePop(),
-          child: const Text('Kembali'),
-        ),
-        PopupMenuItem(
-          value: () => navigator.popUntil((route) => route.isFirst),
-          child: const Text('Papan request'),
-        ),
-      ],
-    );
-  } else {
-    menu = PopupMenuButton<int>(
-      tooltip: 'Menu',
-      icon: const Icon(Icons.menu),
-      onSelected: (destination) {
-        if (destination == 4) {
-          onDashboard?.call();
-        } else {
-          navigateFromBoard(destination);
-        }
-      },
-      itemBuilder: (_) => [
-        const PopupMenuItem(value: 0, child: Text('Cari resource')),
-        const PopupMenuItem(value: 1, child: Text('Papan request')),
-        const PopupMenuItem(value: 2, child: Text('Reservasi')),
-        const PopupMenuItem(value: 3, child: Text('Pickup')),
-        if (onDashboard != null)
-          const PopupMenuItem(value: 4, child: Text('Dashboard')),
-      ],
-    );
-  }
+  final colors = Theme.of(context).colorScheme;
+  final wordmark = Text('food rescue', style: TextStyle(color: colors.primary));
   return AppBar(
-    toolbarHeight: height,
     automaticallyImplyLeading: false,
-    titleSpacing: AppSpacing.pageInset,
-    title: Padding(
-      padding: EdgeInsets.only(left: sideGutter),
-      child: Text(
-        'food rescue',
-        semanticsLabel: page,
-        style: theme.textTheme.titleLarge?.copyWith(color: colors.primary),
+    centerTitle: false,
+    title: onHome == null
+        ? wordmark
+        : InkWell(
+            onTap: onHome,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.small),
+              child: wordmark,
+            ),
+          ),
+    actionsPadding: const EdgeInsets.only(right: AppSpacing.large),
+    actions: [
+      if (onProfile != null)
+        IconButton(
+          tooltip: 'Profil dan kontak',
+          color: colors.primary,
+          onPressed: onProfile,
+          icon: const Icon(Icons.account_circle_outlined),
+        ),
+      if (navigation.isNotEmpty)
+        PopupMenuButton<VoidCallback>(
+          tooltip: 'Buka navigasi',
+          icon: const Icon(Icons.menu),
+          onSelected: (open) => open(),
+          itemBuilder: (_) => [
+            for (final (label, action) in navigation)
+              PopupMenuItem(value: action, child: Text(label)),
+          ],
+        ),
+    ],
+  );
+}
+
+class RequestPageBody extends StatelessWidget {
+  const RequestPageBody({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: requestPageWidth),
+        child: child,
       ),
     ),
-    shape: Border(bottom: BorderSide(color: colors.outlineVariant)),
-    actions: [
-      menu,
-      SizedBox(width: sideGutter + AppSpacing.large),
-    ],
+  );
+}
+
+class RequestBackButton extends StatelessWidget {
+  const RequestBackButton({super.key});
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    child: TextButton(
+      onPressed: () => Navigator.of(context).maybePop(),
+      child: const Text('← Kembali'),
+    ),
   );
 }

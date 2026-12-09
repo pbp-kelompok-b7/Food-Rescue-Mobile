@@ -21,17 +21,21 @@ class RequestBoardPage extends StatefulWidget {
     this.service,
     this.reservationService,
     this.mine = false,
+    this.signedIn = false,
     this.onSignIn,
     this.onBrowseListings,
     this.footer,
+    this.chrome,
   });
 
   final RequestService? service;
   final ReservationService? reservationService;
   final bool mine;
+  final bool signedIn;
   final Future<UserRef?> Function()? onSignIn;
   final VoidCallback? onBrowseListings;
   final Widget? footer;
+  final RequestPageChrome? chrome;
 
   @override
   RequestBoardPageState createState() => RequestBoardPageState();
@@ -109,7 +113,7 @@ class RequestBoardPageState extends State<RequestBoardPage> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      constraints: const BoxConstraints(maxWidth: requestMobileWidth),
+      constraints: const BoxConstraints(maxWidth: 480),
       builder: (_) => RequestFilterSheet(
         filters: _filters,
         area: _area,
@@ -133,33 +137,16 @@ class RequestBoardPageState extends State<RequestBoardPage> {
           owned: widget.mine,
           onSignIn: widget.onSignIn,
           onBrowseListings: widget.onBrowseListings,
+          chrome: widget.chrome,
           onChanged: ({required removed}) => _reload(page: removed ? 1 : null),
         ),
       ),
     );
   }
 
-  Future<void> openDashboard() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (context) => Scaffold(
-          appBar: requestAppBar(context, page: 'Dashboard'),
-          body: SafeArea(
-            child: RequestBoardPage(
-              service: _service,
-              reservationService: _reservationService,
-              mine: true,
-              onSignIn: widget.onSignIn,
-              onBrowseListings: widget.onBrowseListings,
-            ),
-          ),
-        ),
-      ),
-    );
-    if (mounted) _reload();
-  }
+  void refresh() => _reload();
 
-  Future<void> _openCreate() async {
+  Future<void> openCreate() async {
     if (_checkingCreate) return;
     if (!widget.mine) {
       setState(() {
@@ -188,7 +175,10 @@ class RequestBoardPageState extends State<RequestBoardPage> {
     }
     if (!mounted) return;
     final created = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => RequestFormPage(service: _service)),
+      MaterialPageRoute(
+        builder: (_) =>
+            RequestFormPage(service: _service, chrome: widget.chrome),
+      ),
     );
     if (!mounted || created != true) return;
     _reset();
@@ -205,11 +195,10 @@ class RequestBoardPageState extends State<RequestBoardPage> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
-    return Center(
+    return Align(
+      alignment: Alignment.topCenter,
       child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: widget.mine ? requestMobileWidth : 480,
-        ),
+        constraints: const BoxConstraints(maxWidth: 480),
         child: FutureBuilder<RequestPage>(
           future: _requests,
           builder: (context, snapshot) {
@@ -260,41 +249,40 @@ class RequestBoardPageState extends State<RequestBoardPage> {
                       widget.mine
                           ? 'DASHBOARD / REQUEST SAYA'
                           : 'REQUEST / SALING MEMBANTU',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontSize: 11,
+                      style: theme.textTheme.labelSmall?.copyWith(
                         color: colors.primary,
                       ),
                     ),
-                    SizedBox(height: widget.mine ? AppSpacing.medium : 50),
+                    SizedBox(height: widget.mine ? AppSpacing.small : 50),
                     Text(
                       widget.mine
                           ? 'Request saya'
                           : 'Yang kamu punya, mereka butuhkan.',
-                      style: theme.textTheme.headlineMedium?.copyWith(
-                        fontSize: 25,
-                        height: 1.24,
-                        color: colors.onSurface,
-                      ),
+                      style: widget.mine
+                          ? theme.textTheme.headlineMedium
+                          : theme.textTheme.headlineMedium?.copyWith(
+                              fontSize: 25,
+                              height: 1.15,
+                            ),
                     ),
-                    const SizedBox(height: AppSpacing.extraSmall),
+                    const SizedBox(height: AppSpacing.small),
                     Text(
                       widget.mine
                           ? 'Kelola kebutuhan dan lihat histori semua status, termasuk request yang diarsipkan.'
                           : 'Lihat kebutuhan pangan dan bahan organik di sekitarmu.',
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: colors.onSurfaceVariant,
-                        fontSize: 14,
-                        height: 1.35,
                       ),
                     ),
-                    SizedBox(
-                      height: widget.mine
-                          ? AppSpacing.extraLarge
-                          : AppSpacing.pageInset,
-                    ),
+                    if (!widget.mine)
+                      const SizedBox(height: AppSpacing.pageInset),
                   ],
                 ),
-                const SizedBox(height: AppSpacing.extraLarge),
+                SizedBox(
+                  height: widget.mine
+                      ? AppSpacing.large
+                      : AppSpacing.extraLarge,
+                ),
                 _searchControls(snapshot.hasData),
                 if (_createError != null) ...[
                   const SizedBox(height: AppSpacing.small),
@@ -318,7 +306,7 @@ class RequestBoardPageState extends State<RequestBoardPage> {
                       child: const Text('Reset pencarian'),
                     ),
                   ),
-                if (!widget.mine) ...[
+                if (!widget.mine && !widget.signedIn) ...[
                   const SizedBox(height: AppSpacing.large),
                   Padding(
                     padding: const EdgeInsets.all(AppSpacing.medium),
@@ -378,7 +366,7 @@ class RequestBoardPageState extends State<RequestBoardPage> {
     final create = FilledButton(
       onPressed: _checkingCreate || (widget.mine && !canCreate)
           ? null
-          : _openCreate,
+          : openCreate,
       style: requestButtonSize.merge(
         FilledButton.styleFrom(
           backgroundColor: colors.tertiary,
@@ -659,7 +647,8 @@ class _RequestCard extends StatelessWidget {
                     ),
                   ),
                 Text(
-                  'Kebutuhan ${requestCategoryLabel(request.category)}',
+                  request.title ??
+                      'Kebutuhan ${requestCategoryLabel(request.category)}',
                   style: theme.textTheme.titleLarge?.copyWith(fontSize: 20),
                 ),
                 Column(

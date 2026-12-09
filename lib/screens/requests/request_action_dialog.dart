@@ -77,9 +77,7 @@ class _RequestActionDialogState extends State<RequestActionDialog> {
       canPop: !_submitting && !_needsRefresh,
       child: AlertDialog(
         scrollable: true,
-        constraints: const BoxConstraints(
-          maxWidth: requestMobileWidth - 2 * AppSpacing.pageInset,
-        ),
+        constraints: const BoxConstraints(maxWidth: 350),
         insetPadding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.pageInset,
           vertical: AppSpacing.extraLarge,

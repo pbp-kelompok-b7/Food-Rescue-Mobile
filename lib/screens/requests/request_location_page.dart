@@ -7,6 +7,7 @@ import '../../models/request_location.dart';
 import '../../services/request_service.dart';
 import '../../theme/app_spacing.dart';
 import '../../widgets/resource_location_fields.dart';
+import 'request_app_bar.dart';
 import 'request_display.dart';
 import 'request_form_controls.dart';
 
@@ -312,30 +313,33 @@ class _ManualLocationPageState extends State<_ManualLocationPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Isi lokasi manual')),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: requestMobileWidth),
-            child: ListView(
-              padding: const EdgeInsets.all(AppSpacing.pageInset),
-              children: [
-                ResourceLocationFields(
-                  labelController: _label,
-                  areaController: _area,
-                  latitudeController: _latitude,
-                  longitudeController: _longitude,
-                  errors: {'location': ?_error},
-                ),
-                const SizedBox(height: AppSpacing.medium),
-                FilledButton(
-                  style: requestButtonSize,
-                  onPressed: _submit,
-                  child: const Text('Gunakan lokasi ini'),
-                ),
-              ],
+      backgroundColor: requestPageColor,
+      appBar: requestAppBar(context),
+      body: RequestPageBody(
+        child: ListView(
+          padding: requestFormPadding,
+          children: [
+            const RequestBackButton(),
+            const SizedBox(height: AppSpacing.pageInset),
+            Text(
+              'Isi lokasi manual',
+              style: Theme.of(context).textTheme.headlineSmall,
             ),
-          ),
+            const SizedBox(height: AppSpacing.large),
+            ResourceLocationFields(
+              labelController: _label,
+              areaController: _area,
+              latitudeController: _latitude,
+              longitudeController: _longitude,
+              errors: {'location': ?_error},
+            ),
+            const SizedBox(height: AppSpacing.medium),
+            FilledButton(
+              style: requestButtonSize,
+              onPressed: _submit,
+              child: const Text('Gunakan lokasi ini'),
+            ),
+          ],
         ),
       ),
     );

@@ -11,6 +11,7 @@ class MobileAppFooter extends StatelessWidget {
     required this.onHowItWorks,
     required this.onReservations,
     required this.onPickup,
+    this.shareAndAccountLinks,
     this.onOffer,
     this.onCreateRequest,
     this.onLogin,
@@ -23,6 +24,7 @@ class MobileAppFooter extends StatelessWidget {
   final VoidCallback onHowItWorks;
   final VoidCallback onReservations;
   final VoidCallback onPickup;
+  final List<(String, VoidCallback)>? shareAndAccountLinks;
   final VoidCallback? onOffer, onCreateRequest, onLogin, onRegister;
 
   @override
@@ -85,12 +87,14 @@ class MobileAppFooter extends StatelessWidget {
                 Expanded(
                   child: _FooterGroup(
                     title: 'Berbagi & akun',
-                    links: [
-                      ('Tawarkan resource', onOffer ?? onSupply),
-                      ('Buat request', onCreateRequest ?? onRequests),
-                      ('Masuk', onLogin ?? onHome),
-                      ('Daftar', onRegister ?? onHome),
-                    ],
+                    links:
+                        shareAndAccountLinks ??
+                        [
+                          ('Tawarkan resource', onOffer ?? onSupply),
+                          ('Buat request', onCreateRequest ?? onRequests),
+                          ('Masuk', onLogin ?? onHome),
+                          ('Daftar', onRegister ?? onHome),
+                        ],
                   ),
                 ],
               ],

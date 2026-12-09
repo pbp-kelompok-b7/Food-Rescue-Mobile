@@ -24,10 +24,16 @@ enum _PricePreference {
 }
 
 class RequestFormPage extends StatefulWidget {
-  const RequestFormPage({super.key, required this.service, this.initial});
+  const RequestFormPage({
+    super.key,
+    required this.service,
+    this.initial,
+    this.chrome,
+  });
 
   final RequestService service;
   final ResourceRequest? initial;
+  final RequestPageChrome? chrome;
 
   @override
   State<RequestFormPage> createState() => _RequestFormPageState();
@@ -178,44 +184,46 @@ class _RequestFormPageState extends State<RequestFormPage> {
       canPop: !_saving,
       child: Scaffold(
         backgroundColor: requestPageColor,
-        appBar: requestAppBar(
-          context,
-          page: widget.initial == null ? 'Buat request' : 'Edit request',
-        ),
-        body: SafeArea(
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: requestMobileWidth),
-              child: FutureBuilder<RequestFilterOptions>(
-                future: _options,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState != ConnectionState.done) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-                  if (snapshot.hasError) {
-                    final error = snapshot.error;
-                    return ListView(
-                      padding: const EdgeInsets.all(AppSpacing.pageInset),
-                      children: [
-                        Text(
-                          error is ApiException
-                              ? error.displayMessage
-                              : 'Pilihan resource belum dapat dimuat.',
-                        ),
-                        OutlinedButton(
-                          onPressed: () => setState(() {
-                            _options = widget.service.filterOptions();
-                          }),
-                          child: const Text('Coba lagi'),
-                        ),
-                      ],
-                    );
-                  }
-                  return _buildForm(snapshot.requireData);
-                },
-              ),
-            ),
+        appBar: _saving
+            ? requestAppBar(context)
+            : widget.chrome?.appBar(context) ?? requestAppBar(context),
+        body: RequestPageBody(
+          child: FutureBuilder<RequestFilterOptions>(
+            future: _options,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return ListView(
+                  padding: requestFormPadding,
+                  children: const [
+                    RequestBackButton(),
+                    SizedBox(height: AppSpacing.extraLarge),
+                    Center(child: CircularProgressIndicator()),
+                  ],
+                );
+              }
+              if (snapshot.hasError) {
+                final error = snapshot.error;
+                return ListView(
+                  padding: requestFormPadding,
+                  children: [
+                    const RequestBackButton(),
+                    const SizedBox(height: AppSpacing.large),
+                    Text(
+                      error is ApiException
+                          ? error.displayMessage
+                          : 'Pilihan resource belum dapat dimuat.',
+                    ),
+                    OutlinedButton(
+                      onPressed: () => setState(() {
+                        _options = widget.service.filterOptions();
+                      }),
+                      child: const Text('Coba lagi'),
+                    ),
+                  ],
+                );
+              }
+              return _buildForm(snapshot.requireData);
+            },
           ),
         ),
       ),
@@ -223,18 +231,14 @@ class _RequestFormPageState extends State<RequestFormPage> {
   }
 
   Widget _buildForm(RequestFilterOptions options) {
-    final theme = Theme.of(context);
     final editing = widget.initial != null;
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.extraLarge,
-        32,
-        AppSpacing.extraLarge,
-        64,
-      ),
+      padding: requestFormPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const RequestBackButton(),
+          const SizedBox(height: AppSpacing.pageInset),
           RequestFormHeading(
             caption: editing
                 ? 'REQUEST / EDIT REQUEST'
@@ -242,15 +246,18 @@ class _RequestFormPageState extends State<RequestFormPage> {
             title: editing ? 'Perbarui kebutuhanmu.' : 'Lagi butuh apa?',
             description: 'Jelaskan kebutuhan resource-mu.',
           ),
-          const SizedBox(height: 30),
-          Material(
-            color: theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(AppRadius.dialog),
+          const SizedBox(height: AppSpacing.large),
+          Card(
+            margin: EdgeInsets.zero,
             child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.pageInset),
+              padding: const EdgeInsets.all(AppSpacing.large),
               child: _formFields(options),
             ),
           ),
+          if (widget.chrome case final chrome?) ...[
+            const SizedBox(height: AppSpacing.extraLarge),
+            IgnorePointer(ignoring: _saving, child: chrome.footer(context)),
+          ],
         ],
       ),
     );
