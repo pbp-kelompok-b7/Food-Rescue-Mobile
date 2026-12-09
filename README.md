@@ -368,3 +368,32 @@ Dalam pengerjaan Food Rescue Mobile, saya menggunakan Codex sebagai alat bantu u
 - Memeriksa file yang akan dimasukkan ke setiap commit serta melakukan commit dan push secara manual.
 
 Referensi log chat: https://chatgpt.com/s/cx_6b19485c9928819192f252a69de75641
+
+### Evan Andrian — 2506539082
+
+#### Overview
+
+Dalam pengerjaan modul Match/Reservation di aplikasi mobile, saya menggunakan bantuan AI sebagai alat pendukung implementasi dan debugging.
+
+- Membantu mengembangkan alur claim Supply Listing dan penawaran resource ke Resource Request, termasuk validasi jumlah dan data penawaran.
+- Membantu mengembangkan halaman Reservasi Saya dengan filter peran, status, dan jenis pengajuan, serta halaman detail untuk meninjau dan mengelola reservasi.
+- Membantu mengintegrasikan aplikasi Flutter dengan API Django untuk melihat, merevisi jumlah, menerima, menolak, dan membatalkan reservasi.
+- Membantu menghubungkan reservasi yang diterima dengan penjadwalan pickup dan kontak WhatsApp pihak transaksi.
+
+#### Strategi Prompting
+
+- Memberikan API contract, struktur proyek Flutter, dan file terkait sebagai konteks agar implementasi mengikuti pola aplikasi.
+- Membagi permintaan berdasarkan alur atau masalah tertentu, seperti validasi form, pemetaan respons API, dan penanganan error.
+- Menyertakan hasil pengujian atau pesan error saat meminta bantuan debugging, lalu meminta pemeriksaan ulang setelah revisi.
+
+#### Keterbatasan AI
+
+- Saran AI perlu diperiksa terhadap API contract, terutama nama endpoint, isi request, hak akses tiap tindakan, dan penggunaan versi reservasi saat melakukan perubahan.
+- Pengujian widget dengan service tiruan tidak dengan sendirinya membuktikan integrasi dengan backend atau perilaku aplikasi pada perangkat nyata.
+- Validasi yang disarankan AI dapat belum mencakup aturan jumlah dan ketersediaan stok, sehingga perlu ditinjau sebelum digunakan.
+
+#### Perbaikan Manual
+
+- Menyesuaikan pemanggilan endpoint dan payload dengan kontrak API, termasuk bootstrap CSRF untuk request mutasi dan `expected_version` untuk revisi atau persetujuan reservasi.
+- Meninjau validasi jumlah berdasarkan satuan dan stok, serta memastikan error dari API ditampilkan pada alur form dan detail.
+- Memeriksa alur inbox, detail reservasi, tindakan accept/reject/cancel, serta navigasi ke pickup dan WhatsApp melalui pengujian widget dan peninjauan kode.
