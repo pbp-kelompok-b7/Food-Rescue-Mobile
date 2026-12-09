@@ -126,34 +126,31 @@ class _SupplyListingPageState extends State<SupplyListingPage> {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            ColoredBox(
-              color: colors.surface,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'SUPPLY  /  BERBAGI YANG BERARTI',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      fontSize: 11,
-                      color: colors.primary,
-                    ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'SUPPLY  /  BERBAGI YANG BERARTI',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontSize: 11,
+                    color: colors.primary,
                   ),
-                  const SizedBox(height: 50),
-                  Text(
-                    'Surplus ketemu manfaat.',
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontSize: 25,
-                      height: 1.15,
-                    ),
+                ),
+                const SizedBox(height: 50),
+                Text(
+                  'Surplus ketemu manfaat.',
+                  style: theme.textTheme.headlineMedium?.copyWith(
+                    fontSize: 25,
+                    height: 1.15,
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Cari makanan kemasan atau bahan organik yang bisa dimanfaatkan.',
-                    style: TextStyle(color: colors.onSurfaceVariant),
-                  ),
-                  const SizedBox(height: 20),
-                ],
-              ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Cari makanan kemasan atau bahan organik yang bisa dimanfaatkan.',
+                  style: TextStyle(color: colors.onSurfaceVariant),
+                ),
+                const SizedBox(height: 20),
+              ],
             ),
             const SizedBox(height: 24),
             Text('Cari resource', style: theme.textTheme.labelLarge),
