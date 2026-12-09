@@ -78,13 +78,26 @@ class _SupplyListingPageState extends State<SupplyListingPage> {
   });
 
   Future<void> _searchSupply() async {
-    _term = _search.text.trim();
-    if (_term.length == 1) {
+    final term = _search.text.trim();
+    if (term.length == 1) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Masukkan minimal dua karakter.')),
       );
       return;
     }
+    _term = term;
+    _load();
+  }
+
+  void _resetSearch() {
+    _search.clear();
+    _term = '';
+    _type = '';
+    _category = '';
+    _mode = '';
+    _suitability = '';
+    _ordering = '-created_at';
+    _area = '';
     _load();
   }
 
@@ -183,10 +196,10 @@ class _SupplyListingPageState extends State<SupplyListingPage> {
             const SizedBox(height: 8),
             for (final label in [
               _resourceTypes[_type]!,
-              _mode.isEmpty ? 'Donasi & jual' : _sharingModes[_mode]!,
+              _sharingModes[_mode]!,
               if (_area.isNotEmpty) _area,
               if (_category.isNotEmpty || _suitability.isNotEmpty)
-                'Filter lanjutan aktif',
+                'Kategori atau peruntukan aktif',
               if (_ordering != '-created_at') 'Batas pickup terdekat',
             ])
               Padding(
@@ -221,13 +234,61 @@ class _SupplyListingPageState extends State<SupplyListingPage> {
                 }
                 final data = snapshot.data!;
                 final listings = (data['results'] as List).cast<Json>();
-                if (listings.isEmpty) {
-                  return const Text('Belum ada resource yang cocok.');
-                }
                 return Column(
-                  spacing: 12,
+                  spacing: 16,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    Text(
+                      '${data['count'] ?? listings.length} supply',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    if (listings.isEmpty)
+                      Card(
+                        margin: EdgeInsets.zero,
+                        color: colors.surface,
+                        surfaceTintColor: Colors.transparent,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          side: BorderSide(color: colors.outlineVariant),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            spacing: 16,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SvgPicture.asset(
+                                'assets/design/supply-empty.svg',
+                                width: 24,
+                                height: 24,
+                              ),
+                              Text(
+                                _mine
+                                    ? 'Belum ada supply pada pilihan ini'
+                                    : 'Belum ada supply yang sesuai',
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  fontSize: 20,
+                                ),
+                              ),
+                              const Text(
+                                'Coba kata pencarian atau filter lain.',
+                                style: TextStyle(fontSize: 16),
+                              ),
+                              OutlinedButton(
+                                onPressed: _resetSearch,
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: controlSize,
+                                  foregroundColor: colors.onSurface,
+                                ),
+                                child: const Text('Reset pencarian'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     for (final listing in listings)
                       _ListingCard(
                         listing: listing,
@@ -295,7 +356,11 @@ class _SupplyListingPageState extends State<SupplyListingPage> {
     'COMPOSTABLE_FOOD_WASTE': 'Bahan organik',
   };
 
-  static const _sharingModes = {'DONATE': 'Donasi', 'SELL': 'Jual'};
+  static const _sharingModes = {
+    '': 'Donasi & jual',
+    'DONATE': 'Donasi',
+    'SELL': 'Jual',
+  };
 
   Future<void> _showFilters() async {
     var type = _type;
@@ -304,40 +369,33 @@ class _SupplyListingPageState extends State<SupplyListingPage> {
     var suitability = _suitability;
     var ordering = _ordering;
     var area = _area;
-    final apply = await showDialog<bool>(
+    var formVersion = 0;
+    _reference ??= widget.api.referenceData();
+    final apply = await showModalBottomSheet<bool>(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      constraints: const BoxConstraints(maxWidth: 480),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      clipBehavior: Clip.antiAlias,
       builder: (context) => StatefulBuilder(
-        builder: (context, update) {
-          final colors = Theme.of(context).colorScheme;
-
-          Widget option(String label, bool selected, VoidCallback select) =>
-              Semantics(
-                selected: selected,
-                child: TextButton(
-                  style: TextButton.styleFrom(
-                    backgroundColor: selected ? const Color(0xFFF0F7ED) : null,
-                    foregroundColor: colors.onSurface,
-                    alignment: Alignment.centerLeft,
-                    minimumSize: const Size.fromHeight(44),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                  ),
-                  onPressed: select,
-                  child: Text(label),
-                ),
-              );
-
-          return Dialog(
-            backgroundColor: const Color(0xFFFFFEFA),
-            insetPadding: const EdgeInsets.all(20),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: const BorderSide(color: Color(0xFFCCD6C9)),
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 310 + 40),
+        builder: (context, update) => ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * .84,
+          ),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.viewInsetsOf(context).bottom,
+              ),
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(24),
                 child: Column(
+                  key: ValueKey(formVersion),
                   spacing: 12,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -346,111 +404,133 @@ class _SupplyListingPageState extends State<SupplyListingPage> {
                       style: Theme.of(context).textTheme.titleLarge
                           ?.copyWith(fontSize: 20),
                     ),
-                    const Text('Pilih jenis resource'),
-                    for (final entry in _resourceTypes.entries)
-                      option(entry.value, type == entry.key, () {
-                        update(() {
-                          if (type != entry.key) category = '';
-                          type = entry.key;
-                        });
-                      }),
-                    const Text('Cara berbagi'),
-                    for (final entry in _sharingModes.entries)
-                      option(entry.value, mode == entry.key, () {
-                        update(() => mode = mode == entry.key ? '' : entry.key);
-                      }),
+                    const SizedBox(height: 4),
+                    FutureBuilder<Json>(
+                      future: _reference,
+                      builder: (context, snapshot) {
+                        final data = snapshot.data;
+                        if (data == null) {
+                          return snapshot.hasError
+                              ? _LoadFailure(
+                                  error: snapshot.error,
+                                  retry: () => update(() {
+                                    _reference = widget.api.referenceData();
+                                  }),
+                                )
+                              : const LinearProgressIndicator();
+                        }
+                        final categories = (data['categories'] as List)
+                            .cast<Json>()
+                            .where(
+                              (item) =>
+                                  type.isEmpty || item['resource_type'] == type,
+                            );
+                        final uses = (data['suitabilities'] as List)
+                            .cast<Json>()
+                            .where(
+                              (item) => switch (type) {
+                                'PACKAGED_FOOD_SURPLUS' =>
+                                  item['code'] == 'HUMAN_CONSUMPTION',
+                                'COMPOSTABLE_FOOD_WASTE' =>
+                                  item['code'] != 'HUMAN_CONSUMPTION',
+                                _ => true,
+                              },
+                            );
+                        return Column(
+                          spacing: 12,
+                          children: [
+                            _filterPicker(
+                              context,
+                              'Jenis resource',
+                              type,
+                              _resourceTypes,
+                              (value) => update(() {
+                                if (type == value) return;
+                                type = value;
+                                category = '';
+                                suitability = '';
+                              }),
+                              autofocus: true,
+                            ),
+                            _filterPicker(
+                              context,
+                              'Kategori',
+                              category,
+                              {
+                                '': 'Semua kategori',
+                                for (final item in categories)
+                                  item['code'] as String:
+                                      item['label'] as String,
+                              },
+                              (value) => category = value,
+                              key: ValueKey(('category', type)),
+                            ),
+                            _filterPicker(
+                              context,
+                              'Cara berbagi',
+                              mode,
+                              _sharingModes,
+                              (value) => mode = value,
+                            ),
+                            _filterPicker(
+                              context,
+                              'Peruntukan',
+                              suitability,
+                              {
+                                '': 'Semua peruntukan',
+                                for (final item in uses)
+                                  item['code'] as String:
+                                      item['label'] as String,
+                              },
+                              (value) => suitability = value,
+                              key: ValueKey(('suitability', type)),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
                     ExpansionTile(
                       tilePadding: EdgeInsets.zero,
                       title: const Text('Filter lanjutan'),
-                      onExpansionChanged: (expanded) {
-                        if (expanded && _reference == null) {
-                          update(() => _reference = widget.api.referenceData());
-                        }
-                      },
                       children: [
                         TextFormField(
                           initialValue: area,
                           onChanged: (value) => area = value.trim(),
                           decoration: const InputDecoration(labelText: 'Area'),
                         ),
-                        const SizedBox(height: 8),
-                        FutureBuilder<Json>(
-                          future: _reference,
-                          builder: (context, snapshot) {
-                            if (snapshot.hasError) {
-                              return _LoadFailure(
-                                error: snapshot.error,
-                                retry: () => update(() {
-                                  _reference = widget.api.referenceData();
-                                }),
-                              );
-                            }
-                            final data = snapshot.data;
-                            if (data == null) {
-                              return const LinearProgressIndicator();
-                            }
-                            final categories = (data['categories'] as List)
-                                .cast<Json>()
-                                .where(
-                                  (item) =>
-                                      type.isEmpty ||
-                                      item['resource_type'] == type,
-                                );
-                            return Column(
-                              spacing: 8,
-                              children: [
-                                _filterPicker(
-                                  'Kategori',
-                                  category,
-                                  categories,
-                                  (value) => category = value,
-                                  key: ValueKey(type),
-                                ),
-                                _filterPicker(
-                                  'Pemanfaatan',
-                                  suitability,
-                                  (data['suitabilities'] as List).cast<Json>(),
-                                  (value) => suitability = value,
-                                ),
-                              ],
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 8),
-                        DropdownButtonFormField<String>(
-                          initialValue: ordering,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Urutkan',
-                          ),
-                          items: const [
-                            DropdownMenuItem(
-                              value: '-created_at',
-                              child: Text('Terbaru'),
-                            ),
-                            DropdownMenuItem(
-                              value: 'available_until',
-                              child: Text('Batas pickup terdekat'),
-                            ),
-                          ],
-                          onChanged: (value) =>
-                              ordering = value ?? '-created_at',
-                        ),
+                        const SizedBox(height: 12),
+                        _filterPicker(context, 'Urutkan', ordering, const {
+                          '-created_at': 'Terbaru',
+                          'available_until': 'Batas pickup terdekat',
+                        }, (value) => ordering = value),
                       ],
                     ),
                     FilledButton(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(44, 44),
-                      ),
                       onPressed: () => Navigator.pop(context, true),
-                      child: const Text('Terapkan'),
+                      child: const Text('Terapkan filter'),
+                    ),
+                    OutlinedButton(
+                      onPressed: () => update(() {
+                        type = '';
+                        category = '';
+                        mode = '';
+                        suitability = '';
+                        ordering = '-created_at';
+                        area = '';
+                        formVersion++;
+                      }),
+                      child: const Text('Reset'),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Tutup'),
                     ),
                   ],
                 ),
               ),
             ),
-          );
-        },
+          ),
+        ),
       ),
     );
     if (!mounted || apply != true) return;
@@ -464,25 +544,42 @@ class _SupplyListingPageState extends State<SupplyListingPage> {
   }
 
   Widget _filterPicker(
+    BuildContext context,
     String label,
     String selection,
-    Iterable<Json> options,
+    Map<String, String> options,
     ValueChanged<String> onChanged, {
     Key? key,
-  }) => DropdownButtonFormField<String>(
+    bool autofocus = false,
+  }) => Column(
     key: key,
-    isExpanded: true,
-    initialValue: selection,
-    decoration: InputDecoration(labelText: label),
-    items: [
-      const DropdownMenuItem(value: '', child: Text('Semua')),
-      for (final item in options)
-        DropdownMenuItem(
-          value: item['code'] as String,
-          child: Text(item['label'] as String),
+    spacing: 8,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(label, style: Theme.of(context).textTheme.labelLarge),
+      Semantics(
+        label: label,
+        child: DropdownButtonFormField<String>(
+          autofocus: autofocus,
+          isExpanded: true,
+          initialValue: options.containsKey(selection) ? selection : '',
+          icon: const Icon(Icons.keyboard_arrow_down, size: 20),
+          decoration: const InputDecoration(
+            isDense: true,
+            constraints: BoxConstraints(minHeight: 44),
+            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          ),
+          items: [
+            for (final entry in options.entries)
+              DropdownMenuItem(
+                value: entry.key,
+                child: Text(entry.value, overflow: TextOverflow.ellipsis),
+              ),
+          ],
+          onChanged: (value) => onChanged(value ?? ''),
         ),
+      ),
     ],
-    onChanged: (value) => onChanged(value ?? ''),
   );
 }
 
