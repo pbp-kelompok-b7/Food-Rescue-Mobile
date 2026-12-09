@@ -19,7 +19,7 @@ enum _Destination {
   home('Beranda'),
   supply('Cari resource'),
   requests('Papan request'),
-  reservations('Reservasi'),
+  reservations('Reservasi saya'),
   pickup('Pickup');
 
   const _Destination(this.label);
@@ -158,8 +158,16 @@ class _HomePageState extends State<HomePage> {
     _open(_Destination.reservations);
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) =>
-            ClaimFormPage(listingId: listingId, service: _reservationService),
+        builder: (_) => ClaimFormPage(
+          listingId: listingId,
+          service: _reservationService,
+          onHome: _closeRouteThenOpenHome,
+          onMenu: () => _closeRouteThenToggleMenu(_Menu.navigation),
+          onBackToListing: _closeRouteThenOpenSupply,
+          onAccount: _user != null
+              ? () => _closeRouteThenToggleMenu(_Menu.account)
+              : null,
+        ),
       ),
     );
     if (mounted) setState(() => _reservationRevision++);
@@ -188,6 +196,21 @@ class _HomePageState extends State<HomePage> {
     if (_landingScroll.hasClients) _landingScroll.jumpTo(0);
   }
 
+  void _closeRouteThenOpenHome() {
+    Navigator.of(context).pop();
+    _openHome();
+  }
+
+  void _closeRouteThenOpenSupply() {
+    Navigator.of(context).pop();
+    _open(_Destination.supply);
+  }
+
+  void _closeRouteThenToggleMenu(_Menu menu) {
+    Navigator.of(context).pop();
+    _toggleMenu(menu);
+  }
+
   void _openHowItWorks() {
     _open(_Destination.home);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -207,6 +230,7 @@ class _HomePageState extends State<HomePage> {
       onHowItWorks: _openHowItWorks,
       onReservations: () => _open(_Destination.reservations),
       onPickup: () => _open(_Destination.pickup),
+      showActivityLinks: _user != null,
     );
 
     final shell = PopScope(
@@ -240,10 +264,7 @@ class _HomePageState extends State<HomePage> {
                     child: _NavigationMenu(
                       destinations: _menu == _Menu.account
                           ? _activityDestinations
-                          : [
-                              ..._publicDestinations,
-                              if (_user == null) ..._activityDestinations,
-                            ],
+                          : _publicDestinations,
                       selected: _destination,
                       onSelected: _open,
                       actions: [
@@ -292,8 +313,14 @@ class _HomePageState extends State<HomePage> {
                         ReservationInboxPage(
                           key: ValueKey(_reservationRevision),
                           service: _reservationService,
-                          footer: const TransactionFooter(),
+                          footer: footer,
                           onBrowseListings: () => _open(_Destination.supply),
+                          onHome: _closeRouteThenOpenHome,
+                          onMenu: () =>
+                              _closeRouteThenToggleMenu(_Menu.navigation),
+                          onAccount: _user != null
+                              ? () => _closeRouteThenToggleMenu(_Menu.account)
+                              : null,
                         )
                       else
                         const SizedBox.shrink(),

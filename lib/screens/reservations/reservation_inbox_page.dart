@@ -17,11 +17,17 @@ class ReservationInboxPage extends StatefulWidget {
     required this.onBrowseListings,
     this.service,
     this.footer,
+    this.onHome,
+    this.onMenu,
+    this.onAccount,
   });
 
   final ReservationService? service;
   final Widget? footer;
   final VoidCallback onBrowseListings;
+  final VoidCallback? onHome;
+  final VoidCallback? onMenu;
+  final VoidCallback? onAccount;
 
   @override
   State<ReservationInboxPage> createState() => _ReservationInboxPageState();
@@ -104,8 +110,13 @@ class _ReservationInboxPageState extends State<ReservationInboxPage> {
   Future<void> _openDetail(Reservation reservation) async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) =>
-            ReservationDetailPage(id: reservation.id, service: _service),
+        builder: (_) => ReservationDetailPage(
+          id: reservation.id,
+          service: _service,
+          onHome: widget.onHome,
+          onMenu: widget.onMenu,
+          onAccount: widget.onAccount,
+        ),
       ),
     );
     if (mounted) _load();
@@ -117,7 +128,7 @@ class _ReservationInboxPageState extends State<ReservationInboxPage> {
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 580),
+        constraints: const BoxConstraints(maxWidth: 480),
         child: RefreshIndicator(
           onRefresh: _load,
           child: ListView(
@@ -140,23 +151,6 @@ class _ReservationInboxPageState extends State<ReservationInboxPage> {
                 ),
               ),
               const SizedBox(height: AppSpacing.large),
-              Wrap(
-                spacing: AppSpacing.small,
-                runSpacing: AppSpacing.small,
-                children: [
-                  FilledButton.icon(
-                    onPressed: widget.onBrowseListings,
-                    icon: const Icon(Icons.inventory_2_outlined),
-                    label: const Text('Cari listing'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: _openOfferForm,
-                    icon: const Icon(Icons.volunteer_activism_outlined),
-                    label: const Text('Tawarkan ke request'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.extraLarge),
               Text('Filter reservasi', style: theme.textTheme.titleLarge),
               const SizedBox(height: AppSpacing.medium),
               DropdownButtonFormField<String>(
@@ -228,14 +222,31 @@ class _ReservationInboxPageState extends State<ReservationInboxPage> {
                       : describeError(_loadError!),
                   onRetry: _load,
                 )
-              else if (_pageData != null && _pageData!.results.isEmpty)
+              else if (_pageData != null && _pageData!.results.isEmpty) ...[
                 MessageView(
                   icon: Icons.handshake_outlined,
                   message:
                       'Belum ada reservasi. Ajukan claim pada listing atau '
                       'tawarkan resource ke request untuk memulai.',
-                )
-              else if (_pageData != null) ...[
+                ),
+                const SizedBox(height: AppSpacing.large),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AppSpacing.small,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: widget.onBrowseListings,
+                      icon: const Icon(Icons.inventory_2_outlined),
+                      label: const Text('Cari listing'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _openOfferForm,
+                      icon: const Icon(Icons.volunteer_activism_outlined),
+                      label: const Text('Tawarkan ke request'),
+                    ),
+                  ],
+                ),
+              ] else if (_pageData != null) ...[
                 Text(
                   '${_pageData!.count} reservasi',
                   style: theme.textTheme.bodySmall?.copyWith(

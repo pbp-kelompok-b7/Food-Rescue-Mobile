@@ -69,6 +69,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    final inboxScroll = find.descendant(
+      of: find.byType(ReservationInboxPage),
+      matching: find.byType(Scrollable),
+    ).first;
+    await tester.scrollUntilVisible(
+      find.text('Cari listing'),
+      200,
+      scrollable: inboxScroll,
+    );
     await tester.tap(find.text('Cari listing'));
 
     expect(openedListings, isTrue);

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../api/api_client.dart';
 import '../../api/api_exception.dart';
 import '../../models/reservation.dart';
+import '../../models/request_amount.dart';
 import '../../models/user_ref.dart';
 import '../../services/reservation_service.dart';
 import '../../theme/app_spacing.dart';
@@ -62,11 +63,16 @@ class _EditReservationPageState extends State<EditReservationPage> {
   }
 
   Future<void> _save() async {
-    final quantity = double.tryParse(_quantityController.text.trim());
-    if (quantity == null || !quantity.isFinite || quantity <= 0) {
+    final unit = _reservation.terms.unit ?? '';
+    final quantity = resourceQuantityAmount(
+      _quantityController.text,
+      unit: unit,
+    );
+    if (quantity == null) {
       setState(
         () => _submitError = const FormatException(
-          'Jumlah harus berupa angka lebih dari nol.',
+          'Jumlah harus lebih dari nol, maksimal 3 angka desimal, dan '
+          'bilangan bulat untuk satuan selain kg.',
         ),
       );
       return;
@@ -80,7 +86,7 @@ class _EditReservationPageState extends State<EditReservationPage> {
     try {
       final updated = await _service.revise(
         id: _reservation.id,
-        quantity: _quantityController.text.trim(),
+        quantity: requestDecimalInput(_quantityController.text),
         expectedVersion: _reservation.version,
       );
       if (mounted) Navigator.of(context).pop(updated);
