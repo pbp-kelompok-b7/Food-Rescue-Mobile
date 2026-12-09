@@ -1,6 +1,8 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import '../../data/resource_updates.dart';
+
 import '../../api/api_client.dart';
 import '../../api/api_exception.dart';
 import '../../models/reservation.dart';
@@ -14,6 +16,7 @@ import 'reservation_widgets.dart';
 class ReservationInboxPage extends StatefulWidget {
   const ReservationInboxPage({
     super.key,
+    this.onNavigate,
     required this.onBrowseListings,
     this.service,
     this.footer,
@@ -28,6 +31,8 @@ class ReservationInboxPage extends StatefulWidget {
   final VoidCallback? onHome;
   final VoidCallback? onMenu;
   final VoidCallback? onAccount;
+
+  final ValueChanged<String>? onNavigate;
 
   @override
   State<ReservationInboxPage> createState() => _ReservationInboxPageState();
@@ -46,14 +51,23 @@ class _ReservationInboxPageState extends State<ReservationInboxPage> {
   String? _status;
   String? _sourceType;
   int _page = 1;
+  int _loadGeneration = 0;
 
   @override
   void initState() {
     super.initState();
     _load();
+    ResourceUpdates.instance.addListener(_load);
+  }
+
+  @override
+  void dispose() {
+    ResourceUpdates.instance.removeListener(_load);
+    super.dispose();
   }
 
   Future<void> _load() async {
+    final generation = ++_loadGeneration;
     setState(() {
       _loading = true;
       _loadError = null;
@@ -68,23 +82,35 @@ class _ReservationInboxPageState extends State<ReservationInboxPage> {
         page: _page,
         pageSize: 20,
       );
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() => _pageData = pageData);
 
       try {
         final viewer = await _service.currentViewer();
-        if (mounted) setState(() => _viewer = viewer);
+        if (mounted && generation == _loadGeneration) {
+          setState(() => _viewer = viewer);
+        }
       } on ApiException catch (error) {
-        if (mounted) setState(() => _viewerError = error.displayMessage);
+        if (mounted && generation == _loadGeneration) {
+          setState(() => _viewerError = error.displayMessage);
+        }
       } on FormatException catch (error) {
-        if (mounted) setState(() => _viewerError = error.message);
+        if (mounted && generation == _loadGeneration) {
+          setState(() => _viewerError = error.message);
+        }
       }
     } on ApiException catch (error) {
-      if (mounted) setState(() => _loadError = error);
+      if (mounted && generation == _loadGeneration) {
+        setState(() => _loadError = error);
+      }
     } on FormatException catch (error) {
-      if (mounted) setState(() => _loadError = error);
+      if (mounted && generation == _loadGeneration) {
+        setState(() => _loadError = error);
+      }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && generation == _loadGeneration) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -102,7 +128,10 @@ class _ReservationInboxPageState extends State<ReservationInboxPage> {
 
   Future<void> _openOfferForm() async {
     await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => OfferFormPage(service: _service)),
+      MaterialPageRoute(
+        builder: (_) =>
+            OfferFormPage(service: _service, onNavigate: widget.onNavigate),
+      ),
     );
     if (mounted) _load();
   }
@@ -111,6 +140,7 @@ class _ReservationInboxPageState extends State<ReservationInboxPage> {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => ReservationDetailPage(
+          onNavigate: widget.onNavigate,
           id: reservation.id,
           service: _service,
           onHome: widget.onHome,

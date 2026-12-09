@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/food_rescue_api.dart';
+import '../data/resource_updates.dart';
 import '../services/request_service.dart';
 import '../services/reservation_service.dart';
 
@@ -27,6 +28,26 @@ class DashboardPage extends StatefulWidget {
 
 class _DashboardPageState extends State<DashboardPage> {
   late Future<List<int>> _counts = _load();
+
+  @override
+  void initState() {
+    super.initState();
+    ResourceUpdates.instance.addListener(_refreshCounts);
+  }
+
+  void _refreshCounts() {
+    final counts = _load();
+    setState(() {
+      _counts = counts;
+    });
+  }
+
+  @override
+  void dispose() {
+    ResourceUpdates.instance.removeListener(_refreshCounts);
+    super.dispose();
+  }
+
   Future<List<int>> _load() => Future.wait([
     widget.reservations.list().then((page) => page.count),
     widget.requests.listMine().then((page) => page.count),
@@ -81,7 +102,7 @@ class _DashboardPageState extends State<DashboardPage> {
               ),
               if (snapshot.hasError)
                 TextButton(
-                  onPressed: () => setState(() => _counts = _load()),
+                  onPressed: _refreshCounts,
                   child: const Text('Jumlah belum tersedia. Coba lagi'),
                 ),
             ],

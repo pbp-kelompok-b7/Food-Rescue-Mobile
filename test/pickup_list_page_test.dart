@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:food_rescue_mobile/api/api_client.dart';
 import 'package:food_rescue_mobile/api/api_exception.dart';
+import 'package:food_rescue_mobile/data/resource_updates.dart';
 import 'package:food_rescue_mobile/models/pickup.dart';
 import 'package:food_rescue_mobile/models/reservation.dart';
 import 'package:food_rescue_mobile/models/user_ref.dart';
@@ -51,7 +52,7 @@ void main() {
     await tester.tap(detailButton);
     await tester.pumpAndSettle();
 
-    expect(find.text('Detail pickup'), findsOneWidget);
+    expect(find.byTooltip('Akun saya'), findsOneWidget);
     expect(find.text('Pickup terjadwal'), findsOneWidget);
     expect(pickups.detailRequests, [4]);
   });
@@ -72,25 +73,25 @@ void main() {
   testWidgets(
     'does not show empty state while an accepted reservation awaits scheduling',
     (tester) async {
-    final pickups = _FakePickupService();
-    final reservations = _FakeReservationService()
-      ..listResult = ReservationPage(
-        count: 1,
-        results: [_acceptedReservation()],
-      );
+      final pickups = _FakePickupService();
+      final reservations = _FakeReservationService()
+        ..listResult = ReservationPage(
+          count: 1,
+          results: [_acceptedReservation()],
+        );
 
-    await tester.pumpWidget(_app(pickups, reservations));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(_app(pickups, reservations));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Belum ada pickup'), findsNothing);
-  });
+      expect(find.text('Belum ada pickup'), findsNothing);
+    },
+  );
 
   testWidgets('does not show empty state when pickup fetch fails', (
     tester,
   ) async {
     final pendingPage = Completer<PickupPageData>();
-    final pickups = _FakePickupService()
-      ..listResult = pendingPage.future;
+    final pickups = _FakePickupService()..listResult = pendingPage.future;
     final reservations = _FakeReservationService();
 
     await tester.pumpWidget(_app(pickups, reservations));
@@ -151,6 +152,49 @@ void main() {
     expect(pickups.listRequests.last.status, PickupStatus.scheduled);
   });
 
+  testWidgets(
+    'keeps the latest pickup filter result when responses finish out of order',
+    (tester) async {
+      final pickups = _FakePickupService();
+      await tester.pumpWidget(_app(pickups, _FakeReservationService()));
+      await tester.pumpAndSettle();
+      final older = Completer<PickupPageData>();
+      final newer = Completer<PickupPageData>();
+      pickups.listResult = older.future;
+      await tester.tap(find.byType(DropdownButtonFormField<PickupStatus?>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Terjadwal').last);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      pickups.listResult = newer.future;
+      await tester.tap(find.byType(DropdownButtonFormField<PickupStatus?>));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Selesai').last);
+      await tester.pump();
+      newer.complete(const PickupPageData(count: 0, results: []));
+      await tester.pumpAndSettle();
+      older.complete(PickupPageData(count: 1, results: [_pickup()]));
+      await tester.pumpAndSettle();
+      expect(pickups.listRequests.last.status, PickupStatus.completed);
+      expect(find.text('PICKUP-004'), findsNothing);
+      expect(find.text('Belum ada pickup'), findsOneWidget);
+    },
+  );
+
+  testWidgets('reloads pickups when another module changes a reservation', (
+    tester,
+  ) async {
+    final pickups = _FakePickupService();
+    await tester.pumpWidget(_app(pickups, _FakeReservationService()));
+    await tester.pumpAndSettle();
+    pickups.page = PickupPageData(count: 1, results: [_pickup()]);
+    ResourceUpdates.instance.didWrite('/reservations/12/pickup/');
+    await tester.pumpAndSettle();
+    expect(find.text('PICKUP-004'), findsOneWidget);
+    expect(pickups.listRequests.length, 2);
+  });
+
   testWidgets('pull to refresh fetches the pickup list again', (tester) async {
     final pickups = _FakePickupService();
     final reservations = _FakeReservationService();
@@ -204,11 +248,8 @@ Reservation _acceptedReservation({ReservationPickup? pickup}) => Reservation(
   pickup: pickup,
 );
 
-ApiException _networkError() => ApiException(
-  statusCode: 0,
-  message: 'Network error',
-  isNetworkError: true,
-);
+ApiException _networkError() =>
+    ApiException(statusCode: 0, message: 'Network error', isNetworkError: true);
 
 class _FakePickupService extends PickupService {
   _FakePickupService() : super(ApiClient());
