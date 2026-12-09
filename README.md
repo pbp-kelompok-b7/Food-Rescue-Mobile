@@ -335,3 +335,36 @@ APK rilis diunggah sebagai Release di repository GitHub kelompok dan di platform
 ## AI Disclosure
 
 Dalam proses pengerjaan proyek ini, tim menggunakan bantuan AI sebagai alat pendukung untuk _brainstorming_ ide, penyusunan awal Product Requirements Document (PRD), perumusan _user flow_, serta penyusunan struktur modul aplikasi. AI juga digunakan untuk membantu mengevaluasi _scope_ fitur agar tetap sesuai dengan tema Sustainable Living dan kebutuhan tugas.
+
+### Kaysan Navid Musyaffa — 2506625470
+
+#### Overview
+
+Dalam pengerjaan Food Rescue Mobile, saya menggunakan Codex sebagai alat bantu untuk mengembangkan modul Request Board di Flutter.
+
+- Memberikan Technical Design & API Contract, dokumen alur modul, dan desain Figma sebagai acuan implementasi.
+- Menggunakan Codex untuk membantu mengerjakan daftar request, pencarian dan filter, halaman detail, Request Saya, serta alur membuat, mengedit, menutup, dan mengarsipkan request.
+- Menggunakan Codex untuk membantu mengintegrasikan alur penawaran resource dengan API Django yang sudah tersedia, termasuk validasi jumlah dan penanganan respons API.
+- Menggunakan Codex untuk membantu menyesuaikan layout Request Board dengan versi mobile di Figma dan komponen bersama di aplikasi, serta menyelesaikan konflik pada pull request.
+
+#### Strategi Prompting
+
+- Membagi pengerjaan menjadi beberapa tahap agar perubahan bisa diperiksa sebelum dimasukkan ke commit.
+- Menyertakan bagian desain yang relevan, screenshot aplikasi, dan pesan error terminal saat meminta perbaikan.
+- Meminta Codex menggunakan kontrak API, struktur proyek, dan `ThemeData` yang sudah tersedia.
+- Meminta pengujian ulang setelah revisi untuk memeriksa navigasi, validasi form, dan integrasi API.
+
+#### Keterbatasan AI
+
+- Layout awal masih mengikuti versi web dan beberapa bagian, terutama halaman Tawarkan Resource, perlu beberapa kali direvisi agar sesuai dengan desain mobile.
+- Codex sempat mengusulkan penambahan judul dan deskripsi request yang tidak digunakan dalam kontrak API proyek.
+- Beberapa perubahan sempat menyentuh modul di luar Request Board, sehingga ruang lingkup pengerjaan perlu ditegaskan kembali.
+- Hasil analisis dan pengujian otomatis masih perlu dilengkapi dengan pengecekan langsung terhadap tampilan dan alur pengguna.
+
+#### Perbaikan Manual
+
+- Membandingkan tampilan di Chrome dengan frame mobile di Figma dan menunjukkan bagian yang perlu direvisi, seperti lebar konten, layout detail, dan form penawaran resource.
+- Meninjau perubahan berdasarkan kontrak API dan tanggung jawab modul, lalu meminta revisi untuk perubahan di luar ruang lingkup Request Board.
+- Memeriksa file yang akan dimasukkan ke setiap commit serta melakukan commit dan push secara manual.
+
+Referensi log chat: https://chatgpt.com/s/cx_6b19485c9928819192f252a69de75641
