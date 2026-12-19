@@ -23,6 +23,7 @@ class ReservationInboxPage extends StatefulWidget {
     this.onHome,
     this.onMenu,
     this.onAccount,
+    this.onSignIn,
   });
 
   final ReservationService? service;
@@ -31,6 +32,7 @@ class ReservationInboxPage extends StatefulWidget {
   final VoidCallback? onHome;
   final VoidCallback? onMenu;
   final VoidCallback? onAccount;
+  final Future<bool> Function()? onSignIn;
 
   final ValueChanged<String>? onNavigate;
 
@@ -47,6 +49,9 @@ class _ReservationInboxPageState extends State<ReservationInboxPage> {
   Object? _loadError;
   String? _viewerError;
   bool _loading = true;
+  bool get _sessionExpired =>
+      _loadError is ApiException &&
+      (_loadError as ApiException).isUnauthenticated;
   String? _role;
   String? _status;
   String? _sourceType;
@@ -64,6 +69,13 @@ class _ReservationInboxPageState extends State<ReservationInboxPage> {
   void dispose() {
     ResourceUpdates.instance.removeListener(_load);
     super.dispose();
+  }
+
+  Future<void> _signInAndReload() async {
+    final signIn = widget.onSignIn;
+    if (signIn == null || !await signIn() || !mounted) return;
+    _page = 1;
+    await _load();
   }
 
   Future<void> _load() async {
@@ -88,11 +100,18 @@ class _ReservationInboxPageState extends State<ReservationInboxPage> {
       try {
         final viewer = await _service.currentViewer();
         if (mounted && generation == _loadGeneration) {
+          if (viewer == null) {
+            throw ApiException(statusCode: 401, message: 'Sesi berakhir.');
+          }
           setState(() => _viewer = viewer);
         }
       } on ApiException catch (error) {
         if (mounted && generation == _loadGeneration) {
-          setState(() => _viewerError = error.displayMessage);
+          if (error.isUnauthenticated) {
+            _handleExpiredSession(error);
+          } else {
+            setState(() => _viewerError = error.displayMessage);
+          }
         }
       } on FormatException catch (error) {
         if (mounted && generation == _loadGeneration) {
@@ -101,7 +120,11 @@ class _ReservationInboxPageState extends State<ReservationInboxPage> {
       }
     } on ApiException catch (error) {
       if (mounted && generation == _loadGeneration) {
-        setState(() => _loadError = error);
+        if (error.isUnauthenticated) {
+          _handleExpiredSession(error);
+        } else {
+          setState(() => _loadError = error);
+        }
       }
     } on FormatException catch (error) {
       if (mounted && generation == _loadGeneration) {
@@ -150,6 +173,14 @@ class _ReservationInboxPageState extends State<ReservationInboxPage> {
       ),
     );
     if (mounted) _load();
+  }
+
+  void _handleExpiredSession(ApiException error) {
+    setState(() {
+      _loadError = error;
+      _pageData = null;
+      _viewer = null;
+    });
   }
 
   @override
@@ -250,7 +281,10 @@ class _ReservationInboxPageState extends State<ReservationInboxPage> {
                   message: _loadError is ApiException
                       ? (_loadError as ApiException).displayMessage
                       : describeError(_loadError!),
-                  onRetry: _load,
+                  onRetry: _sessionExpired
+                      ? (widget.onSignIn == null ? null : _signInAndReload)
+                      : _load,
+                  retryLabel: _sessionExpired ? 'Masuk kembali' : 'Coba lagi',
                 )
               else if (_pageData != null && _pageData!.results.isEmpty) ...[
                 MessageView(

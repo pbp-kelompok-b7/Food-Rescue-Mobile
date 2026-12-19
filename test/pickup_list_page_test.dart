@@ -195,6 +195,39 @@ void main() {
     expect(pickups.listRequests.length, 2);
   });
 
+  testWidgets('signs in again before reloading an expired pickup list', (
+    tester,
+  ) async {
+    final pickups = _FakePickupService()
+      ..listError = ApiException(statusCode: 401, message: 'Session expired');
+    var signIns = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PickupListPage(
+            pickupService: pickups,
+            reservationService: _FakeReservationService(),
+            onSignIn: () async {
+              signIns++;
+              pickups.listError = null;
+              return true;
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final signIn = find.text('Masuk kembali');
+    await tester.scrollUntilVisible(signIn, 150);
+    await tester.ensureVisible(signIn);
+    await tester.tap(signIn);
+    await tester.pumpAndSettle();
+
+    expect(signIns, 1);
+    expect(pickups.listRequests, hasLength(2));
+    expect(signIn, findsNothing);
+  });
+
   testWidgets('pull to refresh fetches the pickup list again', (tester) async {
     final pickups = _FakePickupService();
     final reservations = _FakeReservationService();
@@ -258,6 +291,7 @@ class _FakePickupService extends PickupService {
   final detailRequests = <int>[];
   PickupPageData page = const PickupPageData(count: 0, results: []);
   Future<PickupPageData>? listResult;
+  ApiException? listError;
 
   @override
   Future<PickupPageData> list({
@@ -267,6 +301,8 @@ class _FakePickupService extends PickupService {
     int pageSize = 20,
   }) {
     listRequests.add((role: role, status: status, page: page));
+    final error = listError;
+    if (error != null) return Future.error(error);
     return listResult ?? Future.value(this.page);
   }
 

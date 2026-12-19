@@ -335,3 +335,133 @@ APK rilis diunggah sebagai Release di repository GitHub kelompok dan di platform
 ## AI Disclosure
 
 Dalam proses pengerjaan proyek ini, tim menggunakan bantuan AI sebagai alat pendukung untuk _brainstorming_ ide, penyusunan awal Product Requirements Document (PRD), perumusan _user flow_, serta penyusunan struktur modul aplikasi. AI juga digunakan untuk membantu mengevaluasi _scope_ fitur agar tetap sesuai dengan tema Sustainable Living dan kebutuhan tugas.
+
+### Kaysan Navid Musyaffa — 2506625470
+
+#### Overview
+
+Dalam pengerjaan Food Rescue Mobile, saya menggunakan Codex sebagai alat bantu untuk mengembangkan modul Request Board di Flutter.
+
+- Memberikan Technical Design & API Contract, dokumen alur modul, dan desain Figma sebagai acuan implementasi.
+- Menggunakan Codex untuk membantu mengerjakan daftar request, pencarian dan filter, halaman detail, Request Saya, serta alur membuat, mengedit, menutup, dan mengarsipkan request.
+- Menggunakan Codex untuk membantu mengintegrasikan alur penawaran resource dengan API Django yang sudah tersedia, termasuk validasi jumlah dan penanganan respons API.
+- Menggunakan Codex untuk membantu menyesuaikan layout Request Board dengan versi mobile di Figma dan komponen bersama di aplikasi, serta menyelesaikan konflik pada pull request.
+
+#### Strategi Prompting
+
+- Membagi pengerjaan menjadi beberapa tahap agar perubahan bisa diperiksa sebelum dimasukkan ke commit.
+- Menyertakan bagian desain yang relevan, screenshot aplikasi, dan pesan error terminal saat meminta perbaikan.
+- Meminta Codex menggunakan kontrak API, struktur proyek, dan `ThemeData` yang sudah tersedia.
+- Meminta pengujian ulang setelah revisi untuk memeriksa navigasi, validasi form, dan integrasi API.
+
+#### Keterbatasan AI
+
+- Layout awal masih mengikuti versi web dan beberapa bagian, terutama halaman Tawarkan Resource, perlu beberapa kali direvisi agar sesuai dengan desain mobile.
+- Codex sempat mengusulkan penambahan judul dan deskripsi request yang tidak digunakan dalam kontrak API proyek.
+- Beberapa perubahan sempat menyentuh modul di luar Request Board, sehingga ruang lingkup pengerjaan perlu ditegaskan kembali.
+- Hasil analisis dan pengujian otomatis masih perlu dilengkapi dengan pengecekan langsung terhadap tampilan dan alur pengguna.
+
+#### Perbaikan Manual
+
+- Membandingkan tampilan di Chrome dengan frame mobile di Figma dan menunjukkan bagian yang perlu direvisi, seperti lebar konten, layout detail, dan form penawaran resource.
+- Meninjau perubahan berdasarkan kontrak API dan tanggung jawab modul, lalu meminta revisi untuk perubahan di luar ruang lingkup Request Board.
+- Memeriksa file yang akan dimasukkan ke setiap commit serta melakukan commit dan push secara manual.
+
+Referensi log chat: https://chatgpt.com/s/cx_6b19485c9928819192f252a69de75641
+
+### Evan Andrian — 2506539082
+
+#### Overview
+
+Dalam pengerjaan modul Match/Reservation di aplikasi mobile, saya menggunakan bantuan AI sebagai alat pendukung implementasi dan debugging.
+
+- Membantu mengembangkan alur claim Supply Listing dan penawaran resource ke Resource Request, termasuk validasi jumlah dan data penawaran.
+- Membantu mengembangkan halaman Reservasi Saya dengan filter peran, status, dan jenis pengajuan, serta halaman detail untuk meninjau dan mengelola reservasi.
+- Membantu mengintegrasikan aplikasi Flutter dengan API Django untuk melihat, merevisi jumlah, menerima, menolak, dan membatalkan reservasi.
+- Membantu menghubungkan reservasi yang diterima dengan penjadwalan pickup dan kontak WhatsApp pihak transaksi.
+
+#### Strategi Prompting
+
+- Memberikan API contract, struktur proyek Flutter, dan file terkait sebagai konteks agar implementasi mengikuti pola aplikasi.
+- Membagi permintaan berdasarkan alur atau masalah tertentu, seperti validasi form, pemetaan respons API, dan penanganan error.
+- Menyertakan hasil pengujian atau pesan error saat meminta bantuan debugging, lalu meminta pemeriksaan ulang setelah revisi.
+
+#### Keterbatasan AI
+
+- Saran AI perlu diperiksa terhadap API contract, terutama nama endpoint, isi request, hak akses tiap tindakan, dan penggunaan versi reservasi saat melakukan perubahan.
+- Pengujian widget dengan service tiruan tidak dengan sendirinya membuktikan integrasi dengan backend atau perilaku aplikasi pada perangkat nyata.
+- Validasi yang disarankan AI dapat belum mencakup aturan jumlah dan ketersediaan stok, sehingga perlu ditinjau sebelum digunakan.
+
+#### Perbaikan Manual
+
+- Menyesuaikan pemanggilan endpoint dan payload dengan kontrak API, termasuk bootstrap CSRF untuk request mutasi dan `expected_version` untuk revisi atau persetujuan reservasi.
+- Meninjau validasi jumlah berdasarkan satuan dan stok, serta memastikan error dari API ditampilkan pada alur form dan detail.
+- Memeriksa alur inbox, detail reservasi, tindakan accept/reject/cancel, serta navigasi ke pickup dan WhatsApp melalui pengujian widget dan peninjauan kode.
+
+### Fiqhi Deski Ismail — 2506534245
+
+#### Overview
+
+Dalam pengerjaan Food Rescue Mobile, saya menggunakan Codex sebagai alat bantu untuk mengembangkan modul Supply Listing dan Shared Foundation, termasuk beranda, autentikasi, profil, dan dashboard.
+
+- Memberikan repository web dan backend, pembagian modul, Technical Design & API Contract, serta desain Figma sebagai acuan implementasi aplikasi Flutter.
+- Menggunakan Codex untuk membantu membuat layout, form, navigasi, model JSON, dan integrasi API Django pada alur daftar, detail, buat, edit, tutup, serta hapus atau arsipkan supply.
+- Menggunakan Codex untuk membantu integrasi login email, Google Sign-In pada Android dan web, profil, dashboard, cookie session, dan CSRF. Implementasi Google Sign-In tetap memerlukan konfigurasi OAuth dan pengujian akun nyata.
+- Menggunakan Codex untuk membantu meninjau integrasi antar modul, memperbaiki bug, menyelesaikan konflik Git, menyiapkan commit dan pull request, serta mengatur workflow pengujian dan rilis APK melalui GitHub Actions.
+- Menggunakan Codex untuk membantu menyusun dan menjalankan tes otomatis serta pengujian lokal dengan dua akun, termasuk alur listing, klaim, penerimaan reservasi, penjadwalan pickup, dan konfirmasi penerimaan.
+
+#### Strategi Prompting
+
+- Menentukan tanggung jawab modul dan memberikan batasan pengerjaan, mulai dari latihan konsep Flutter sampai implementasi fitur proyek.
+- Menyertakan screenshot Figma, hasil tampilan aplikasi, potongan kode, pesan error, dan hasil audit saat meminta penjelasan atau perbaikan.
+- Meminta Codex memeriksa repository dan kontrak API yang sudah ada, melakukan pull sebelum perubahan, serta mempertahankan perubahan anggota lain saat menyelesaikan konflik.
+- Memberikan koreksi ketika hasil layout, navigasi, atau ruang lingkup perubahan tidak sesuai, kemudian meminta revisi berdasarkan contoh yang lebih spesifik.
+- Meminta verifikasi melalui analisis statis, tes otomatis, HTTP ke Django lokal, dan interaksi browser agar hasil tidak hanya dinilai dari kode yang berhasil dikompilasi.
+
+#### Keterbatasan AI
+
+- Codex sempat bekerja pada repository latihan yang bukan repository proyek, sehingga lokasi pengerjaan perlu ditegaskan kembali.
+- Beberapa layout dan alur awal belum sesuai dengan desain mobile di Figma dan memerlukan beberapa kali koreksi melalui screenshot.
+- Penambahan field judul dan deskripsi Request menimbulkan ketidaksesuaian dengan versi API yang digunakan dalam audit lain. Versi backend dan kontrak yang benar-benar dipakai perlu diperiksa, bukan hanya mengandalkan hasil tes pada backend lokal yang berbeda.
+- Tes yang lulus pada alur normal belum mencakup seluruh kasus. Audit berikutnya masih menemukan masalah pada dialog tutup atau tolak, refresh halaman, serta nilai awal jadwal pickup dengan deadline pendek.
+- Codex sempat menafsirkan larangan build Android untuk pengujian lokal sebagai perubahan workflow rilis menjadi manual. Tujuan pengujian lokal dan kebutuhan distribusi APK perlu dijelaskan secara terpisah.
+- Pengujian UI sempat terhambat timeout layanan pencarian lokasi. Alur transaksi kemudian diuji memakai lokasi fixture pada database lokal, sehingga keberhasilan alur tersebut tidak membuktikan layanan lokasi eksternal maupun konfigurasi production sudah berjalan.
+
+#### Perbaikan Manual
+
+- Membandingkan hasil aplikasi dengan Figma dan menunjukkan bagian yang perlu direvisi, seperti panel intro, filter, kartu listing, tombol akun, dan tampilan untuk pengguna yang sudah login.
+- Mengoreksi repository tujuan, pembagian tanggung jawab, platform pengujian, serta batasan commit, push, dan deployment selama pengerjaan.
+- Meninjau hasil audit dan mempertanyakan kesimpulan pengujian yang terlalu luas, lalu meminta pemeriksaan ulang terhadap alur pengguna dan perbedaan versi backend.
+- Memeriksa requirement tugas terkait APK dan GitHub Release, mengoreksi perubahan workflow, serta menjalankan workflow rilis dengan pilihan build dan publish yang sesuai.
+
+Referensi log chat: https://chatgpt.com/share/6b19890f-fa30-83ec-8b54-fc24331b1c10
+
+### Nabila Oktavia Ramadhani — 2506593613
+
+#### Overview
+
+Dalam pengerjaan Food Rescue Mobile, saya menggunakan Codex sebagai alat bantu untuk mengembangkan dan menyempurnakan modul Pickup & Fulfillment di Flutter. Codex membantu saya menerapkan desain ke halaman mobile, menghubungkan aplikasi dengan API Django, serta meninjau alur dan perubahan kode agar tetap sesuai dengan kebutuhan proyek.
+
+#### Strategi Prompting
+
+- Saya mengerjakan modul secara bertahap, mulai dari daftar dan detail pickup, lalu integrasi API dan alur penjadwalan.
+- Saya memberikan konteks dari desain Figma dan halaman di Food Rescue versi website.
+- Saat meminta perbaikan, saya menjelaskan perilaku yang diharapkan dan memberikan acuan ke direktori frontend versi website dan backend Django.
+- Saya meminta perubahan mengikuti struktur proyek dan shared foundation, kemudian meninjau kembali alur dan perubahan kode sebelum menggabungkannya.
+
+#### Keterbatasan AI
+
+- Hasil awal masih perlu disesuaikan agar tampilan dan alur pickup konsisten dengan desain versi website dan Figma.
+- Saran AI tidak selalu cukup memahami aturan bisnis pickup, seperti siapa yang boleh menjadwalkan, kapan jadwal harus dibuat, dan bagaimana batas waktu resource berlaku.
+- Integrasi tanggal dan waktu perlu diperiksa dengan cermat karena aplikasi menampilkan waktu WIB, sedangkan data dari API menggunakan timestamp.
+
+#### Perbaikan Manual
+
+- Memeriksa kembali syarat penjadwalan agar hanya provider pada reservasi yang diterima dan masih berlaku yang dapat membuat pickup.
+- Menyesuaikan validasi tanggal dan waktu supaya jadwal berada di masa depan dan sebelum batas waktu resource, serta memastikan tampilan dan pengiriman waktu mengikuti WIB.
+- Meninjau payload dan data lokasi dari kesepakatan reservasi, lalu memperbaiki pesan untuk kondisi ketika akses, kontak, atau data yang diperlukan belum tersedia.
+- Mengecek ulang navigasi dan tampilan daftar, detail, serta formulir terhadap desain aplikasi dan pola komponen yang sudah digunakan.
+
+Referensi log chat:
+- https://chatgpt.com/s/cx_6b1922426c6c8191994063e32fd7962f
+- https://chatgpt.com/s/cx_6b198a9c5768819182847f0d58e48629

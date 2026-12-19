@@ -191,11 +191,13 @@ class MessageView extends StatelessWidget {
     required this.icon,
     required this.message,
     this.onRetry,
+    this.retryLabel = 'Coba lagi',
   });
 
   final IconData icon;
   final String message;
   final VoidCallback? onRetry;
+  final String retryLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -210,10 +212,7 @@ class MessageView extends StatelessWidget {
             Text(message, textAlign: TextAlign.center),
             if (onRetry != null) ...[
               const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: onRetry,
-                child: const Text('Coba lagi'),
-              ),
+              OutlinedButton(onPressed: onRetry, child: Text(retryLabel)),
             ],
           ],
         ),

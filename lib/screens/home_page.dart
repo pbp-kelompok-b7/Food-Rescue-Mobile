@@ -153,6 +153,16 @@ class _HomePageState extends State<HomePage> {
     return signIn ? user : _user;
   }
 
+  Future<bool>? _activitySignIn;
+
+  Future<bool> _signInForActivity() => _activitySignIn ??=
+      _openAccount(
+        signIn: true,
+        openDashboardAfterSignIn: false,
+      ).then((user) => user != null).whenComplete(() {
+        _activitySignIn = null;
+      });
+
   Future<UserRef?> _signInForRequests() async {
     final user = await _openAccount(
       signIn: true,
@@ -571,6 +581,7 @@ class _HomePageState extends State<HomePage> {
                       if (_visited.contains(_Destination.reservations))
                         ReservationInboxPage(
                           onNavigate: _navigateFromModule,
+                          onSignIn: _signInForActivity,
                           key: ValueKey(_reservationRevision),
                           service: _reservationService,
                           footer: footer,
@@ -587,6 +598,7 @@ class _HomePageState extends State<HomePage> {
                       if (_visited.contains(_Destination.pickup))
                         PickupPage(
                           onNavigate: _navigateFromModule,
+                          onSignIn: _signInForActivity,
                           pickupService: _pickupService,
                           reservationService: _reservationService,
                           footer: const TransactionFooter(),
@@ -611,6 +623,7 @@ class _HomePageState extends State<HomePage> {
                           children: [
                             ReservationInboxPage(
                               onNavigate: _navigateFromModule,
+                              onSignIn: _signInForActivity,
                               service: _reservationService,
                               footer: footer,
                               onBrowseListings: () =>
